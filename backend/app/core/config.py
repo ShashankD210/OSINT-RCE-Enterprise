@@ -1,7 +1,8 @@
 from pydantic_settings import BaseSettings
-from pydantic import Field
+from pydantic import Field, field_validator
 from typing import List, Optional
 import secrets
+import json
 
 
 class Settings(BaseSettings):
@@ -31,11 +32,21 @@ class Settings(BaseSettings):
     PASSWORD_MIN_LENGTH: int = 12
     BCRYPT_ROUNDS: int = 12
 
-    # CORS
+    # CORS - handle both JSON array and comma-separated string
     CORS_ORIGINS: List[str] = Field(default=["http://localhost:3000"])
     CORS_ALLOW_CREDENTIALS: bool = True
     CORS_ALLOW_METHODS: List[str] = ["*"]
     CORS_ALLOW_HEADERS: List[str] = ["*"]
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v):
+        if isinstance(v, str):
+            if not v.strip():
+                return ["http://localhost:3000"]
+            # Handle comma-separated string
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
+        return v
 
     # Database
     DATABASE_URL: str = Field(default="postgresql+asyncpg://osint_user:secure_password@localhost:5432/osint_rce")

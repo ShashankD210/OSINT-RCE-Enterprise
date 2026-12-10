@@ -4,7 +4,6 @@ import time
 import structlog
 import uuid
 from app.core.config import settings
-from app.core.redis_client import get_redis
 
 logger = structlog.get_logger()
 
@@ -66,12 +65,16 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.requests = requests
         self.window = window
-        self.redis = None
+        self._redis = None
     
     async def _get_redis(self):
-        if self.redis is None:
-            self.redis = await get_redis()
-        return self.redis
+        if self._redis is None:
+            try:
+                from app.core.redis_client import get_redis
+                self._redis = await get_redis()
+            except Exception:
+                self._redis = False  # Mark as unavailable
+        return self._redis if self._redis is not False else None
 
     async def dispatch(self, request: Request, call_next):
         # Skip rate limiting for health checks
@@ -82,11 +85,15 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         key = f"rate_limit:{client_ip}:{request.url.path}"
 
         try:
-            redis = await self._get_redis()
+            redis_client = await self._get_redis()
+            if redis_client is None:
+                # Redis not available, skip rate limiting
+                return await call_next(request)
+            
             current_time = time.time()
             
             # Use Redis sorted set for sliding window
-            pipe = redis.pipeline()
+            pipe = redis_client.pipeline()
             pipe.zremrangebyscore(key, 0, current_time - self.window)
             pipe.zcard(key)
             pipe.zadd(key, {str(current_time): current_time})
@@ -97,7 +104,7 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             
             if request_count >= self.requests:
                 # Get oldest request to calculate retry-after
-                oldest = await redis.zrange(key, 0, 0, withscores=True)
+                oldest = await redis_client.zrange(key, 0, 0, withscores=True)
                 if oldest:
                     retry_after = int(oldest[0][1] + self.window - current_time) + 1
                 else:
