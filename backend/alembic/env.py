@@ -14,8 +14,9 @@ from alembic import context
 # Add the app directory to the path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from app.db.session import Base
-from app.models import User, Organization, Asset, Vulnerability, Scan, vulnerability_assets
+from app.db.base import Base
+from app.models import (Asset, Organization, Scan, User, Vulnerability,
+                        vulnerability_assets)
 
 # Import all models to ensure they're registered
 # This is needed for autogenerate to work properly
@@ -30,6 +31,7 @@ if config.config_file_name is not None:
 # Set target metadata for autogenerate
 target_metadata = Base.metadata
 
+
 # Get database URL from environment or config
 def get_database_url() -> str:
     """Get database URL from environment variable or config."""
@@ -37,6 +39,7 @@ def get_database_url() -> str:
     if url:
         return url
     return config.get_main_option("sqlalchemy.url")
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
@@ -54,6 +57,7 @@ def run_migrations_offline() -> None:
     with context.begin_transaction():
         context.run_migrations()
 
+
 def do_run_migrations(connection) -> None:
     """Run migrations with a connection."""
     context.configure(
@@ -67,6 +71,7 @@ def do_run_migrations(connection) -> None:
 
     with context.begin_transaction():
         context.run_migrations()
+
 
 async def run_migrations_online() -> None:
     """Run migrations in 'online' mode."""
@@ -84,8 +89,10 @@ async def run_migrations_online() -> None:
 
     await connectable.dispose()
 
+
 if context.is_offline_mode():
     run_migrations_offline()
 else:
     import asyncio
+
     asyncio.run(run_migrations_online())

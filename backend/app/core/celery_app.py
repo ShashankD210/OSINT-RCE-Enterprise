@@ -1,4 +1,5 @@
 from celery import Celery
+
 from app.core.config import settings
 
 celery_app = Celery(
@@ -9,7 +10,7 @@ celery_app = Celery(
         "app.tasks.vuln_sync",
         "app.tasks.risk_calculation",
         "app.tasks.osint_scans",
-    ]
+    ],
 )
 
 celery_app.conf.update(

@@ -1,15 +1,17 @@
-from pydantic_settings import BaseSettings
-from pydantic import Field, field_validator
-from typing import List, Optional
 import secrets
-import json
+from typing import List, Optional
+
+from pydantic import Field, computed_field, field_validator
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     # Application
     APP_NAME: str = "OSINT-RCE-Enterprise"
     APP_VERSION: str = "1.0.0"
-    ENVIRONMENT: str = Field(default="development", description="development, staging, production")
+    ENVIRONMENT: str = Field(
+        default="development", description="development, staging, production"
+    )
     DEBUG: bool = Field(default=True, description="Enable debug mode")
     LOG_LEVEL: str = Field(default="INFO", description="Logging level")
 
@@ -32,24 +34,30 @@ class Settings(BaseSettings):
     PASSWORD_MIN_LENGTH: int = 12
     BCRYPT_ROUNDS: int = 12
 
-    # CORS - handle both JSON array and comma-separated string
-    CORS_ORIGINS: List[str] = Field(default=["http://localhost:3000"])
+    # CORS - stored as comma-separated string, parsed via property
+    CORS_ORIGINS_STR: str = Field(
+        default="http://localhost:3000,http://localhost:8000", alias="CORS_ORIGINS"
+    )
     CORS_ALLOW_CREDENTIALS: bool = True
     CORS_ALLOW_METHODS: List[str] = ["*"]
     CORS_ALLOW_HEADERS: List[str] = ["*"]
 
-    @field_validator("CORS_ORIGINS", mode="before")
-    @classmethod
-    def parse_cors_origins(cls, v):
-        if isinstance(v, str):
-            if not v.strip():
-                return ["http://localhost:3000"]
-            # Handle comma-separated string
-            return [origin.strip() for origin in v.split(",") if origin.strip()]
-        return v
+    @computed_field
+    @property
+    def CORS_ORIGINS(self) -> List[str]:
+        """Parse CORS_ORIGINS_STR into a list"""
+        if isinstance(self.CORS_ORIGINS_STR, str):
+            return [
+                origin.strip()
+                for origin in self.CORS_ORIGINS_STR.split(",")
+                if origin.strip()
+            ]
+        return ["http://localhost:3000"]
 
     # Database
-    DATABASE_URL: str = Field(default="postgresql+asyncpg://osint_user:secure_password@localhost:5432/osint_rce")
+    DATABASE_URL: str = Field(
+        default="postgresql+asyncpg://osint_user:secure_password@localhost:5432/osint_rce"
+    )
     DATABASE_POOL_SIZE: int = 20
     DATABASE_MAX_OVERFLOW: int = 10
     DATABASE_POOL_TIMEOUT: int = 30
@@ -110,6 +118,7 @@ class Settings(BaseSettings):
         env_file_encoding = "utf-8"
         case_sensitive = True
         extra = "ignore"
+        populate_by_name = True
 
 
 settings = Settings()

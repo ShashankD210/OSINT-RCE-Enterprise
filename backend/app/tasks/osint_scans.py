@@ -1,18 +1,15 @@
-from celery import shared_task
-from typing import List, Dict, Any
-from uuid import UUID
 from datetime import datetime
+from typing import Any, Dict, List
+from uuid import UUID
+
+from celery import shared_task
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
-from app.db.session import async_session_maker
+from app.main import async_session_maker
 from app.models.scan import Scan, ScanStatus, ScanType
-from app.services.osint import (
-    enumerate_subdomains,
-    scan_ports,
-    get_ssl_certificate,
-    detect_technologies
-)
+from app.services.osint import (detect_technologies, enumerate_subdomains,
+                                get_ssl_certificate, scan_ports)
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=30)
@@ -21,9 +18,7 @@ def run_scan(self, scan_id: str):
 
     async def _run():
         async with async_session_maker() as db:
-            result = await db.execute(
-                select(Scan).where(Scan.id == UUID(scan_id))
-            )
+            result = await db.execute(select(Scan).where(Scan.id == UUID(scan_id)))
             scan = result.scalar_one_or_none()
             if not scan:
                 return {"error": "Scan not found"}
@@ -82,10 +77,9 @@ def run_scan(self, scan_id: str):
                     await db.commit()
 
                 except Exception as e:
-                    results.setdefault("errors", []).append({
-                        "type": scan_type.value,
-                        "error": str(e)
-                    })
+                    results.setdefault("errors", []).append(
+                        {"type": scan_type.value, "error": str(e)}
+                    )
 
             scan.status = ScanStatus.COMPLETED
             scan.completed_at = datetime.utcnow()
@@ -93,7 +87,13 @@ def run_scan(self, scan_id: str):
             scan.results = results
             await db.commit()
 
-            return {"scan_id": scan_id, "status": "completed", "results_summary": {k: len(v) if isinstance(v, list) else 1 for k, v in results.items()}}
+            return {
+                "scan_id": scan_id,
+                "status": "completed",
+                "results_summary": {
+                    k: len(v) if isinstance(v, list) else 1 for k, v in results.items()
+                },
+            }
 
     try:
         return asyncio.run(_run())
@@ -108,9 +108,7 @@ async def _mark_failed(scan_id: str, error: str):
             update(Scan)
             .where(Scan.id == UUID(scan_id))
             .values(
-                status=ScanStatus.FAILED,
-                completed_at=datetime.utcnow(),
-                error=error
+                status=ScanStatus.FAILED, completed_at=datetime.utcnow(), error=error
             )
         )
         await db.commit()

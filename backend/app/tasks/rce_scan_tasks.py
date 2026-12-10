@@ -1,11 +1,12 @@
-from celery import shared_task
-from typing import List, Dict, Any
-from uuid import UUID
 from datetime import datetime
+from typing import Any, Dict, List
+from uuid import UUID
+
+from celery import shared_task
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
-from app.db.session import async_session_maker
+from app.main import async_session_maker
 from app.models.scan import Scan, ScanStatus
 from app.services.bbp_rce_scanner import BBPRCEScanner, scan_target_for_rce
 
@@ -16,9 +17,7 @@ def run_rce_scan(self, scan_id: str):
 
     async def _run():
         async with async_session_maker() as db:
-            result = await db.execute(
-                select(Scan).where(Scan.id == UUID(scan_id))
-            )
+            result = await db.execute(select(Scan).where(Scan.id == UUID(scan_id)))
             scan = result.scalar_one_or_none()
             if not scan:
                 return {"error": "Scan not found"}
@@ -49,8 +48,12 @@ def run_rce_scan(self, scan_id: str):
                     "scan_id": scan_id,
                     "status": "completed",
                     "findings_count": len(findings),
-                    "critical_count": sum(1 for f in findings if f.get("severity") == "critical"),
-                    "high_count": sum(1 for f in findings if f.get("severity") == "high"),
+                    "critical_count": sum(
+                        1 for f in findings if f.get("severity") == "critical"
+                    ),
+                    "high_count": sum(
+                        1 for f in findings if f.get("severity") == "high"
+                    ),
                 }
 
             except Exception as e:
@@ -73,9 +76,7 @@ def run_bbp_rce_scan(self, scan_id: str):
 
     async def _run():
         async with async_session_maker() as db:
-            result = await db.execute(
-                select(Scan).where(Scan.id == UUID(scan_id))
-            )
+            result = await db.execute(select(Scan).where(Scan.id == UUID(scan_id)))
             scan = result.scalar_one_or_none()
             if not scan:
                 return {"error": "Scan not found"}
@@ -125,8 +126,12 @@ def run_bbp_rce_scan(self, scan_id: str):
                     "program": program_name,
                     "targets_scanned": len(targets),
                     "findings_count": len(all_findings),
-                    "critical_count": sum(1 for f in all_findings if f.get("severity") == "critical"),
-                    "high_count": sum(1 for f in all_findings if f.get("severity") == "high"),
+                    "critical_count": sum(
+                        1 for f in all_findings if f.get("severity") == "critical"
+                    ),
+                    "high_count": sum(
+                        1 for f in all_findings if f.get("severity") == "high"
+                    ),
                 }
 
             except Exception as e:
@@ -149,9 +154,7 @@ async def _mark_failed(scan_id: str, error: str):
             update(Scan)
             .where(Scan.id == UUID(scan_id))
             .values(
-                status=ScanStatus.FAILED,
-                completed_at=datetime.utcnow(),
-                error=error
+                status=ScanStatus.FAILED, completed_at=datetime.utcnow(), error=error
             )
         )
         await db.commit()

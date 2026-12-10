@@ -67,6 +67,7 @@ services:
       ACCESS_TOKEN_EXPIRE_MINUTES: 30
       REFRESH_TOKEN_EXPIRE_DAYS: 7
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      DEBUG: "false"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       # Bug Bounty Platform API Keys

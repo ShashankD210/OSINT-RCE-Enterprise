@@ -1,18 +1,27 @@
 from typing import List, Optional
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import and_, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, desc
 from sqlalchemy.orm import selectinload
 
-from app.db.session import get_db
-from app.models.user import User
-from app.models.organization import Organization
-from app.schemas.auth import UserPublic, UserUpdate, UserCreate
-from app.api.v1.endpoints.auth import get_current_active_user, get_password_hash
+from app.api.v1.endpoints.auth import (get_current_active_user,
+                                       get_password_hash)
 from app.core.exceptions import NotFoundError, ValidationError
+from app.db.session import get_db
+from app.models.organization import Organization
+from app.models.user import User
+from app.schemas.auth import UserCreate, UserPublic, UserUpdate
 
 router = APIRouter()
+
+
+@router.get("/me", response_model=UserPublic)
+async def get_current_user_profile(
+    current_user: User = Depends(get_current_active_user),
+):
+    return current_user
 
 
 @router.get("", response_model=List[UserPublic])
@@ -22,7 +31,7 @@ async def list_users(
     search: Optional[str] = None,
     is_active: Optional[bool] = None,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if not current_user.is_superuser:
         raise ValidationError("Insufficient permissions")
@@ -31,15 +40,16 @@ async def list_users(
 
     if search:
         query = query.where(
-            or_(
-                User.email.ilike(f"%{search}%"),
-                User.full_name.ilike(f"%{search}%")
-            )
+            or_(User.email.ilike(f"%{search}%"), User.full_name.ilike(f"%{search}%"))
         )
     if is_active is not None:
         query = query.where(User.is_active == is_active)
 
-    query = query.order_by(desc(User.created_at)).offset((page - 1) * page_size).limit(page_size)
+    query = (
+        query.order_by(desc(User.created_at))
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
     result = await db.execute(query)
     users = result.scalars().all()
 
@@ -50,13 +60,15 @@ async def list_users(
 async def get_user(
     user_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if not current_user.is_superuser and current_user.id != user_id:
         raise ValidationError("Insufficient permissions")
 
     result = await db.execute(
-        select(User).where(User.id == user_id, User.organization_id == current_user.organization_id)
+        select(User).where(
+            User.id == user_id, User.organization_id == current_user.organization_id
+        )
     )
     user = result.scalar_one_or_none()
     if not user:
@@ -68,7 +80,7 @@ async def get_user(
 async def create_user(
     user_data: UserCreate,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if not current_user.is_superuser:
         raise ValidationError("Insufficient permissions")
@@ -97,13 +109,15 @@ async def update_user(
     user_id: UUID,
     user_update: UserUpdate,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if not current_user.is_superuser and current_user.id != user_id:
         raise ValidationError("Insufficient permissions")
 
     result = await db.execute(
-        select(User).where(User.id == user_id, User.organization_id == current_user.organization_id)
+        select(User).where(
+            User.id == user_id, User.organization_id == current_user.organization_id
+        )
     )
     user = result.scalar_one_or_none()
     if not user:
@@ -122,7 +136,7 @@ async def update_user(
 async def delete_user(
     user_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if not current_user.is_superuser:
         raise ValidationError("Insufficient permissions")
@@ -131,7 +145,9 @@ async def delete_user(
         raise ValidationError("Cannot delete yourself")
 
     result = await db.execute(
-        select(User).where(User.id == user_id, User.organization_id == current_user.organization_id)
+        select(User).where(
+            User.id == user_id, User.organization_id == current_user.organization_id
+        )
     )
     user = result.scalar_one_or_none()
     if not user:
@@ -145,13 +161,15 @@ async def delete_user(
 async def activate_user(
     user_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if not current_user.is_superuser:
         raise ValidationError("Insufficient permissions")
 
     result = await db.execute(
-        select(User).where(User.id == user_id, User.organization_id == current_user.organization_id)
+        select(User).where(
+            User.id == user_id, User.organization_id == current_user.organization_id
+        )
     )
     user = result.scalar_one_or_none()
     if not user:
@@ -167,7 +185,7 @@ async def activate_user(
 async def deactivate_user(
     user_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if not current_user.is_superuser:
         raise ValidationError("Insufficient permissions")
@@ -176,7 +194,9 @@ async def deactivate_user(
         raise ValidationError("Cannot deactivate yourself")
 
     result = await db.execute(
-        select(User).where(User.id == user_id, User.organization_id == current_user.organization_id)
+        select(User).where(
+            User.id == user_id, User.organization_id == current_user.organization_id
+        )
     )
     user = result.scalar_one_or_none()
     if not user:

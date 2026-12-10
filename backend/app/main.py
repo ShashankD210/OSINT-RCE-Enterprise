@@ -1,16 +1,17 @@
 from contextlib import asynccontextmanager
+
+import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
-import structlog
 
-from app.core.config import settings
-from app.db.session import init_db, close_db
 from app.api.v1.router import api_router
+from app.core.config import settings
 from app.core.exceptions import setup_exception_handlers
 from app.core.middleware import setup_middleware
-
+from app.db.session import (async_session_maker, close_db, engine,
+                            init_db_with_retry)
 
 structlog.configure(
     processors=[
@@ -22,7 +23,7 @@ structlog.configure(
         structlog.processors.StackInfoRenderer(),
         structlog.processors.format_exc_info,
         structlog.processors.UnicodeDecoder(),
-        structlog.processors.JSONRenderer()
+        structlog.processors.JSONRenderer(),
     ],
     context_class=dict,
     logger_factory=structlog.stdlib.LoggerFactory(),
@@ -35,8 +36,12 @@ logger = structlog.get_logger()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting application", version=settings.APP_VERSION, environment=settings.ENVIRONMENT)
-    await init_db()
+    logger.info(
+        "Starting application",
+        version=settings.APP_VERSION,
+        environment=settings.ENVIRONMENT,
+    )
+    await init_db_with_retry()
     logger.info("Database initialized")
     yield
     logger.info("Shutting down application")
@@ -51,7 +56,9 @@ def create_app() -> FastAPI:
         description="Enterprise OSINT Platform with Risk & Compliance Engine",
         docs_url=settings.DOCS_URL if settings.ENVIRONMENT != "production" else None,
         redoc_url=settings.REDOC_URL if settings.ENVIRONMENT != "production" else None,
-        openapi_url=settings.OPENAPI_URL if settings.ENVIRONMENT != "production" else None,
+        openapi_url=settings.OPENAPI_URL
+        if settings.ENVIRONMENT != "production"
+        else None,
         lifespan=lifespan,
     )
 
@@ -68,8 +75,7 @@ def create_app() -> FastAPI:
 
     if settings.ENVIRONMENT == "production":
         app.add_middleware(
-            TrustedHostMiddleware,
-            allowed_hosts=["api.example.com", "*.example.com"]
+            TrustedHostMiddleware, allowed_hosts=["api.example.com", "*.example.com"]
         )
 
     app.include_router(api_router, prefix=settings.API_PREFIX)
@@ -90,6 +96,7 @@ app = create_app()
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(
         "app.main:app",
         host=settings.HOST,

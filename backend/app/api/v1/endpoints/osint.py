@@ -1,21 +1,21 @@
-from typing import List, Optional, Dict, Any
-from uuid import UUID
 from datetime import datetime
+from typing import Any, Dict, List, Optional
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import and_, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, desc
 from sqlalchemy.orm import selectinload
 
-from app.db.session import get_db
-from app.models.scan import Scan
-from app.models.asset import Asset
-from app.schemas.osint import (
-    ScanCreate, ScanUpdate, Scan, ScanListResponse,
-    OSINTQueryRequest, OSINTQueryResponse, ThreatIntelResult, OSINTSource
-)
 from app.api.v1.endpoints.auth import get_current_active_user
-from app.models.user import User
 from app.core.exceptions import NotFoundError, ValidationError
+from app.db.session import get_db
+from app.models.asset import Asset
+from app.models.scan import Scan
+from app.models.user import User
+from app.schemas.osint import (OSINTQueryRequest, OSINTQueryResponse,
+                               OSINTSource, Scan, ScanCreate, ScanListResponse,
+                               ScanUpdate, ThreatIntelResult)
 
 router = APIRouter()
 
@@ -27,7 +27,7 @@ async def list_scans(
     status: Optional[str] = None,
     scan_type: Optional[str] = None,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     query = select(Scan).where(Scan.organization_id == current_user.organization_id)
 
@@ -39,7 +39,11 @@ async def list_scans(
     total_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(total_query)
 
-    query = query.order_by(desc(Scan.created_at)).offset((page - 1) * page_size).limit(page_size)
+    query = (
+        query.order_by(desc(Scan.created_at))
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
     result = await db.execute(query)
     scans = result.scalars().all()
 
@@ -50,7 +54,7 @@ async def list_scans(
         total=total,
         page=page,
         page_size=page_size,
-        total_pages=total_pages
+        total_pages=total_pages,
     )
 
 
@@ -58,7 +62,7 @@ async def list_scans(
 async def get_scan(
     scan_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
         select(Scan)
@@ -75,13 +79,13 @@ async def get_scan(
 async def create_scan(
     scan_data: ScanCreate,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     if scan_data.asset_ids:
         assets_result = await db.execute(
             select(Asset).where(
                 Asset.id.in_(scan_data.asset_ids),
-                Asset.organization_id == current_user.organization_id
+                Asset.organization_id == current_user.organization_id,
             )
         )
         assets = assets_result.scalars().all()
@@ -105,10 +109,12 @@ async def update_scan(
     scan_id: UUID,
     scan_update: ScanUpdate,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(Scan.id == scan_id, Scan.organization_id == current_user.organization_id)
+        select(Scan).where(
+            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        )
     )
     scan = result.scalar_one_or_none()
     if not scan:
@@ -130,10 +136,12 @@ async def update_scan(
 async def start_scan(
     scan_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(Scan.id == scan_id, Scan.organization_id == current_user.organization_id)
+        select(Scan).where(
+            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        )
     )
     scan = result.scalar_one_or_none()
     if not scan:
@@ -143,6 +151,7 @@ async def start_scan(
         raise ValidationError("Scan can only be started from pending status")
 
     from app.tasks.osint_scans import run_scan
+
     task = run_scan.delay(str(scan.id))
 
     scan.status = "running"
@@ -156,10 +165,12 @@ async def start_scan(
 async def cancel_scan(
     scan_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(Scan.id == scan_id, Scan.organization_id == current_user.organization_id)
+        select(Scan).where(
+            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        )
     )
     scan = result.scalar_one_or_none()
     if not scan:
@@ -179,10 +190,12 @@ async def cancel_scan(
 async def delete_scan(
     scan_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(Scan.id == scan_id, Scan.organization_id == current_user.organization_id)
+        select(Scan).where(
+            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        )
     )
     scan = result.scalar_one_or_none()
     if not scan:
@@ -196,15 +209,16 @@ async def delete_scan(
 async def query_threat_intel(
     query_request: OSINTQueryRequest,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     from app.services.threat_intel import query_threat_intelligence
+
     start_time = datetime.utcnow()
 
     results = await query_threat_intelligence(
         query=query_request.query,
         sources=query_request.sources,
-        limit=query_request.limit
+        limit=query_request.limit,
     )
 
     query_time_ms = int((datetime.utcnow() - start_time).total_seconds() * 1000)
@@ -214,14 +228,14 @@ async def query_threat_intel(
         results=results,
         total=len(results),
         sources_queried=[s.value for s in (query_request.sources or [])],
-        query_time_ms=query_time_ms
+        query_time_ms=query_time_ms,
     )
 
 
 @router.get("/sources", response_model=List[Dict[str, Any]])
 async def list_sources(
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     return [
         {
@@ -229,7 +243,7 @@ async def list_sources(
             "name": source.value.upper(),
             "description": f"{source.value.upper()} threat intelligence",
             "enabled": True,
-            "rate_limit": "100/minute"
+            "rate_limit": "100/minute",
         }
         for source in OSINTSource
     ]
@@ -239,9 +253,10 @@ async def list_sources(
 async def get_subdomains(
     domain: str,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     from app.services.osint import enumerate_subdomains
+
     subdomains = await enumerate_subdomains(domain)
     return subdomains
 
@@ -251,9 +266,10 @@ async def get_port_scan(
     target: str,
     ports: Optional[str] = Query(None, description="Comma-separated ports or ranges"),
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     from app.services.osint import scan_ports
+
     port_list = None
     if ports:
         port_list = []
@@ -272,8 +288,9 @@ async def get_port_scan(
 async def get_ssl_info(
     domain: str,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     from app.services.osint import get_ssl_certificate
+
     ssl_info = await get_ssl_certificate(domain)
     return ssl_info

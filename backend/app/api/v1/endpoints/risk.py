@@ -1,21 +1,21 @@
+from datetime import datetime, timedelta
 from typing import List, Optional
 from uuid import UUID, uuid4
-from datetime import datetime, timedelta
+
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import and_, desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, desc, text
 from sqlalchemy.orm import selectinload
 
+from app.api.v1.endpoints.auth import get_current_active_user
+from app.core.exceptions import NotFoundError
 from app.db.session import get_db
 from app.models.asset import Asset
-from app.models.vulnerability import Vulnerability, vulnerability_assets
-from app.schemas.risk import (
-    AssetRiskScore, PortfolioRisk, RiskCalculationRequest, RiskCalculationResponse,
-    RiskReport, RiskLevel, RiskTrend
-)
-from app.api.v1.endpoints.auth import get_current_active_user
 from app.models.user import User
-from app.core.exceptions import NotFoundError
+from app.models.vulnerability import Vulnerability, vulnerability_assets
+from app.schemas.risk import (AssetRiskScore, PortfolioRisk,
+                              RiskCalculationRequest, RiskCalculationResponse,
+                              RiskLevel, RiskReport, RiskTrend)
 
 router = APIRouter()
 
@@ -36,12 +36,14 @@ def calculate_risk_level(score: float) -> RiskLevel:
 async def get_asset_risk(
     asset_id: UUID,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
         select(Asset)
         .options(selectinload(Asset.vulnerabilities).selectinload(Vulnerability.assets))
-        .where(Asset.id == asset_id, Asset.organization_id == current_user.organization_id)
+        .where(
+            Asset.id == asset_id, Asset.organization_id == current_user.organization_id
+        )
     )
     asset = result.scalar_one_or_none()
     if not asset:
@@ -63,9 +65,17 @@ async def get_asset_risk(
     avg_cvss = sum(cvss_scores) / len(cvss_scores) if cvss_scores else 0.0
 
     exploit_counts = {
-        "active_exploitation": sum(1 for v in vulnerabilities if v.exploit_status.value == "active_exploitation"),
-        "exploit_available": sum(1 for v in vulnerabilities if v.exploit_status.value == "exploit_available"),
-        "poc_available": sum(1 for v in vulnerabilities if v.exploit_status.value == "poc_available"),
+        "active_exploitation": sum(
+            1
+            for v in vulnerabilities
+            if v.exploit_status.value == "active_exploitation"
+        ),
+        "exploit_available": sum(
+            1 for v in vulnerabilities if v.exploit_status.value == "exploit_available"
+        ),
+        "poc_available": sum(
+            1 for v in vulnerabilities if v.exploit_status.value == "poc_available"
+        ),
     }
 
     criticality_weights = {
@@ -79,9 +89,9 @@ async def get_asset_risk(
 
     base_score = min(max_cvss * 0.6 + avg_cvss * 0.4, 10.0)
     exploit_bonus = (
-        exploit_counts["active_exploitation"] * 1.5 +
-        exploit_counts["exploit_available"] * 1.0 +
-        exploit_counts["poc_available"] * 0.5
+        exploit_counts["active_exploitation"] * 1.5
+        + exploit_counts["exploit_available"] * 1.0
+        + exploit_counts["poc_available"] * 0.5
     )
     criticality_bonus = (criticality_weight - 1.0) * 2.0
 
@@ -92,31 +102,31 @@ async def get_asset_risk(
             name="Maximum CVSS",
             value=max_cvss,
             weight=0.6,
-            description="Highest CVSS score among vulnerabilities"
+            description="Highest CVSS score among vulnerabilities",
         ),
         RiskFactor(
             name="Average CVSS",
             value=avg_cvss,
             weight=0.4,
-            description="Average CVSS score across vulnerabilities"
+            description="Average CVSS score across vulnerabilities",
         ),
         RiskFactor(
             name="Active Exploitation",
             value=exploit_counts["active_exploitation"],
             weight=1.5,
-            description="Vulnerabilities with active exploitation in the wild"
+            description="Vulnerabilities with active exploitation in the wild",
         ),
         RiskFactor(
             name="Exploit Available",
             value=exploit_counts["exploit_available"],
             weight=1.0,
-            description="Vulnerabilities with public exploits"
+            description="Vulnerabilities with public exploits",
         ),
         RiskFactor(
             name="Asset Criticality",
             value=criticality_weight,
             weight=2.0,
-            description="Business criticality of the asset"
+            description="Business criticality of the asset",
         ),
     ]
 
@@ -132,14 +142,14 @@ async def get_asset_risk(
         high_vulns=high_vulns,
         last_calculated=datetime.utcnow(),
         trend=RiskTrend.STABLE,
-        trend_change=0.0
+        trend_change=0.0,
     )
 
 
 @router.get("/portfolio", response_model=PortfolioRisk)
 async def get_portfolio_risk(
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     assets_result = await db.execute(
         select(Asset).where(Asset.organization_id == current_user.organization_id)
@@ -158,24 +168,26 @@ async def get_portfolio_risk(
             by_type={},
             top_risks=[],
             risk_trend=RiskTrend.STABLE,
-            trend_data=[]
+            trend_data=[],
         )
 
     asset_risks = []
     for asset in assets:
         risk_score = asset.risk_score
-        asset_risks.append(AssetRiskScore(
-            asset_id=asset.id,
-            asset_name=asset.name,
-            asset_value=asset.value,
-            risk_score=risk_score,
-            risk_level=calculate_risk_level(risk_score),
-            risk_factors=[],
-            vulnerability_count=0,
-            critical_vulns=0,
-            high_vulns=0,
-            last_calculated=datetime.utcnow(),
-        ))
+        asset_risks.append(
+            AssetRiskScore(
+                asset_id=asset.id,
+                asset_name=asset.name,
+                asset_value=asset.value,
+                risk_score=risk_score,
+                risk_level=calculate_risk_level(risk_score),
+                risk_factors=[],
+                vulnerability_count=0,
+                critical_vulns=0,
+                high_vulns=0,
+                last_calculated=datetime.utcnow(),
+            )
+        )
 
     asset_risks.sort(key=lambda x: x.risk_score, reverse=True)
 
@@ -214,7 +226,7 @@ async def get_portfolio_risk(
         by_type=by_type,
         top_risks=asset_risks[:10],
         risk_trend=RiskTrend.STABLE,
-        trend_data=[]
+        trend_data=[],
     )
 
 
@@ -222,12 +234,15 @@ async def get_portfolio_risk(
 async def calculate_risk(
     calc_request: RiskCalculationRequest,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     from app.tasks.risk_calculation import calculate_portfolio_risk
+
     task = calculate_portfolio_risk.delay(
         organization_id=str(current_user.organization_id),
-        asset_ids=[str(a) for a in calc_request.asset_ids] if calc_request.asset_ids else None,
+        asset_ids=[str(a) for a in calc_request.asset_ids]
+        if calc_request.asset_ids
+        else None,
         include_vulnerabilities=calc_request.include_vulnerabilities,
         include_threat_intel=calc_request.include_threat_intel,
         include_business_context=calc_request.include_business_context,
@@ -237,7 +252,7 @@ async def calculate_risk(
         calculation_id=uuid4(),
         status="started",
         started_at=datetime.utcnow(),
-        estimated_completion=datetime.utcnow() + timedelta(minutes=5)
+        estimated_completion=datetime.utcnow() + timedelta(minutes=5),
     )
 
 
@@ -245,7 +260,7 @@ async def calculate_risk(
 async def generate_risk_report(
     days: int = Query(30, ge=1, le=365),
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     end_date = datetime.utcnow()
     start_date = end_date - timedelta(days=days)
@@ -261,7 +276,9 @@ async def generate_risk_report(
 
     key_findings = []
     if portfolio.critical_assets > 0:
-        key_findings.append(f"{portfolio.critical_assets} assets at CRITICAL risk level requiring immediate attention")
+        key_findings.append(
+            f"{portfolio.critical_assets} assets at CRITICAL risk level requiring immediate attention"
+        )
     if portfolio.high_risk_assets > 0:
         key_findings.append(f"{portfolio.high_risk_assets} assets at HIGH risk level")
     if portfolio.assets_at_risk == 0:
@@ -272,7 +289,7 @@ async def generate_risk_report(
         "Implement compensating controls for assets that cannot be patched immediately",
         "Review and update asset criticality classifications quarterly",
         "Enable continuous monitoring for high-value assets",
-        "Conduct regular penetration testing on critical infrastructure"
+        "Conduct regular penetration testing on critical infrastructure",
     ]
 
     return RiskReport(
@@ -284,5 +301,5 @@ async def generate_risk_report(
         executive_summary=executive_summary,
         key_findings=key_findings,
         recommendations=recommendations,
-        compliance_gaps=[]
+        compliance_gaps=[],
     )

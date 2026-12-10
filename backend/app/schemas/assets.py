@@ -1,8 +1,9 @@
-from pydantic import BaseModel, Field, HttpUrl
-from typing import Optional, List, Dict, Any
 from datetime import datetime
-from uuid import UUID
 from enum import Enum
+from typing import Any, Dict, List, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, Field, HttpUrl
 
 
 class AssetType(str, Enum):
@@ -82,11 +83,25 @@ class Asset(AssetInDB):
     vulnerabilities_count: int = 0
     open_vulnerabilities: int = 0
     critical_vulnerabilities: int = 0
-    children: List["Asset"] = []
+    children: List["Asset"] = Field(default_factory=list)
+
+    class Config:
+        from_attributes = True
+
+
+class AssetResponse(AssetInDB):
+    """Asset response schema without children relationship to avoid lazy loading issues"""
+
+    vulnerabilities_count: int = 0
+    open_vulnerabilities: int = 0
+    critical_vulnerabilities: int = 0
+
+    class Config:
+        from_attributes = True
 
 
 class AssetListResponse(BaseModel):
-    assets: List[Asset]
+    assets: List[AssetResponse]
     total: int
     page: int
     page_size: int

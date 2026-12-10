@@ -1,6 +1,8 @@
-import httpx
-from typing import Optional, List, Dict, Any
 from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+import httpx
+
 from app.core.config import settings
 
 
@@ -42,10 +44,22 @@ async def fetch_cve_details(cve_id: str) -> Optional[Dict[str, Any]]:
                 "severity": severity,
                 "cvss_score": cvss_score,
                 "cvss_vector": cvss_vector,
-                "cwe_ids": [w["description"][0]["value"] for w in cve.get("weaknesses", []) if w.get("description")],
+                "cwe_ids": [
+                    w["description"][0]["value"]
+                    for w in cve.get("weaknesses", [])
+                    if w.get("description")
+                ],
                 "references": [r["url"] for r in cve.get("references", [])],
-                "published_at": datetime.fromisoformat(cve.get("published", "").replace("Z", "+00:00")) if cve.get("published") else None,
-                "last_modified": datetime.fromisoformat(cve.get("lastModified", "").replace("Z", "+00:00")) if cve.get("lastModified") else None,
+                "published_at": datetime.fromisoformat(
+                    cve.get("published", "").replace("Z", "+00:00")
+                )
+                if cve.get("published")
+                else None,
+                "last_modified": datetime.fromisoformat(
+                    cve.get("lastModified", "").replace("Z", "+00:00")
+                )
+                if cve.get("lastModified")
+                else None,
                 "exploit_status": "not_available",
                 "affected_products": [],
             }
@@ -60,10 +74,12 @@ async def sync_nvd_cves(
     severity_filter: Optional[List[str]] = None,
     keyword_filter: Optional[str] = None,
 ) -> Dict[str, Any]:
-    from app.db.session import async_session_maker
-    from app.models.vulnerability import Vulnerability
-    from sqlalchemy import select
     import asyncio
+
+    from sqlalchemy import select
+
+    from app.main import async_session_maker
+    from app.models.vulnerability import Vulnerability
 
     params = {"resultsPerPage": 2000}
     if start_date:
@@ -103,9 +119,17 @@ async def sync_nvd_cves(
                         if severity_filter:
                             cve_severity = "unknown"
                             metrics = cve.get("metrics", {})
-                            for metric_type in ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]:
+                            for metric_type in [
+                                "cvssMetricV31",
+                                "cvssMetricV30",
+                                "cvssMetricV2",
+                            ]:
                                 if metric_type in metrics:
-                                    cve_severity = metrics[metric_type][0]["cvssData"].get("baseSeverity", "").lower()
+                                    cve_severity = (
+                                        metrics[metric_type][0]["cvssData"]
+                                        .get("baseSeverity", "")
+                                        .lower()
+                                    )
                                     break
                             if cve_severity not in severity_filter:
                                 continue
@@ -113,7 +137,7 @@ async def sync_nvd_cves(
                         existing = await db.execute(
                             select(Vulnerability).where(
                                 Vulnerability.cve_id == cve_id,
-                                Vulnerability.organization_id == organization_id
+                                Vulnerability.organization_id == organization_id,
                             )
                         )
                         if existing.scalar_one_or_none():
@@ -124,7 +148,11 @@ async def sync_nvd_cves(
                         cvss_vector = None
                         severity = "unknown"
 
-                        for metric_type in ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]:
+                        for metric_type in [
+                            "cvssMetricV31",
+                            "cvssMetricV30",
+                            "cvssMetricV2",
+                        ]:
                             if metric_type in metrics:
                                 cvss_data = metrics[metric_type][0]["cvssData"]
                                 cvss_score = cvss_data.get("baseScore")
@@ -134,14 +162,26 @@ async def sync_nvd_cves(
 
                         vuln = Vulnerability(
                             cve_id=cve_id,
-                            title=cve.get("descriptions", [{}])[0].get("value", "")[:500],
-                            description=cve.get("descriptions", [{}])[0].get("value", ""),
+                            title=cve.get("descriptions", [{}])[0].get("value", "")[
+                                :500
+                            ],
+                            description=cve.get("descriptions", [{}])[0].get(
+                                "value", ""
+                            ),
                             severity=severity,
                             cvss_score=cvss_score,
                             cvss_vector=cvss_vector,
-                            cwe_ids=[w["description"][0]["value"] for w in cve.get("weaknesses", []) if w.get("description")],
+                            cwe_ids=[
+                                w["description"][0]["value"]
+                                for w in cve.get("weaknesses", [])
+                                if w.get("description")
+                            ],
                             references=[r["url"] for r in cve.get("references", [])],
-                            published_at=datetime.fromisoformat(cve.get("published", "").replace("Z", "+00:00")) if cve.get("published") else None,
+                            published_at=datetime.fromisoformat(
+                                cve.get("published", "").replace("Z", "+00:00")
+                            )
+                            if cve.get("published")
+                            else None,
                             organization_id=organization_id,
                         )
                         db.add(vuln)
