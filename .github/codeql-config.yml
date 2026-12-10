@@ -1,0 +1,25 @@
+name: "OSINT-RCE-Enterprise CodeQL Config"
+
+# Paths to include in analysis
+paths:
+  - "backend/**/*.py"
+  - "frontend/**/*.ts"
+  - "frontend/**/*.tsx"
+
+# Paths to exclude from analysis
+paths-ignore:
+  - "backend/venv/**"
+  - "frontend/node_modules/**"
+  - "**/__pycache__/**"
+  - "**/*.pyc"
+  - "backend/alembic/versions/**"
+  - "frontend/dist/**"
+  - "frontend/build/**"
+
+# Queries to run in addition to the default security queries
+queries:
+  - uses: security-extended
+  - uses: security-and-quality
+
+# Disable default queries that are too noisy
+disable-default-queries: false

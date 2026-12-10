@@ -1,0 +1,93 @@
+# OSINT-RCE-Enterprise Docker Ignore
+
+# Git
+.git
+.gitignore
+
+# Documentation
+README.md
+SECURITY.md
+docs/
+*.md
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backend
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/.pytest_cache/
+backend/.coverage
+backend/htmlcov/
+backend/*.egg-info/
+backend/.mypy_cache/
+backend/.ruff_cache/
+backend/alembic/__pycache__/
+backend/alembic/versions/__pycache__/
+backend/celerybeat-schedule
+backend/=2.0.30
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/.eslintcache
+frontend/*.log
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Infrastructure
+infrastructure/nginx/ssl/
+infrastructure/postgres/*.sql
+
+# CI/CD
+.github/
+!.github/workflows/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+coverage/
+*.coverage
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets (should never be committed)
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/

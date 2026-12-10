@@ -1,0 +1,79 @@
+# OSINT-RCE-Enterprise .gitignore
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backend
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/.pytest_cache/
+backend/.coverage
+backend/htmlcov/
+backend/*.egg-info/
+backend/.mypy_cache/
+backend/.ruff_cache/
+backend/alembic/__pycache__/
+backend/alembic/versions/__pycache__/
+backend/celerybeat-schedule
+backend/=2.0.30
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/.eslintcache
+frontend/*.log
+
+# Docker
+.dockerignore
+
+# Infrastructure
+infrastructure/nginx/ssl/
+
+# CI/CD
+.github/
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+coverage/
+*.coverage
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets (should never be committed)
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+
+# Kilo
+.kilo/
