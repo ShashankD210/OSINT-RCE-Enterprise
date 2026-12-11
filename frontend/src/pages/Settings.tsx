@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { api } from '../hooks/api'
 import { User, Bell, Shield, Key, Moon, Save } from 'lucide-react'
 import { Button } from '../components/ui/Button'
@@ -7,14 +7,12 @@ import { Input } from '../components/ui/Input'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Label } from '../components/ui/Label'
 import { Switch } from '../components/ui/Switch'
-import { Separator } from '../components/ui/Separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs'
 import { useAuth } from '../hooks/useAuth'
 import toast from 'react-hot-toast'
 
 export function Settings() {
   const { user, refreshUser } = useAuth()
-  const queryClient = useQueryClient()
 
   const [profile, setProfile] = useState({
     full_name: user?.full_name || '',

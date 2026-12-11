@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../hooks/api'
-import { Plus, Search, Play, Square, RefreshCw, Eye, Trash2, Clock, CheckCircle, XCircle, Loader2, X } from 'lucide-react'
+import { Plus, Search, Play, Square, Eye, Trash2, Clock, CheckCircle, XCircle, Loader2, X } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
@@ -32,16 +32,6 @@ export function Scans() {
       const res = await api.get<ScanListResponse>(`/osint/scans?${params}`)
       return res.data
     },
-  })
-
-  const createMutation = useMutation({
-    mutationFn: (newScan: ScanCreate) => api.post<Scan>('/osint/scans', newScan),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['scans'] })
-      toast.success('Scan created')
-      setShowCreateModal(false)
-    },
-    onError: (error: any) => toast.error(error.response?.data?.error || 'Failed to create scan'),
   })
 
   const startMutation = useMutation({

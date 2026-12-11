@@ -5,8 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table'
-import { getRiskLevelColor, getSeverityColor, formatRelativeTime, formatNumber, cn } from '../utils/cn'
-import { PortfolioRisk, RiskLevel, RiskTrend } from '../types'
+import { getRiskLevelColor } from '../utils/cn'
+import { PortfolioRisk, RiskLevel } from '../types'
 
 export function RiskAssessment() {
   const { data: portfolio, isLoading } = useQuery({

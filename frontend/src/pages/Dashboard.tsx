@@ -20,8 +20,6 @@ import {
 } from '../components/ui/Badge'
 import {
   formatNumber,
-  getSeverityColor,
-  getRiskLevelColor,
   cn,
 } from '../utils/cn'
 import {
@@ -45,15 +43,8 @@ interface Stats {
   recent_scans: number
 }
 
-interface TrendData {
-  date: string
-  assets: number
-  vulnerabilities: number
-  risk_score: number
-}
-
 export function Dashboard() {
-  const { data: stats, isLoading: statsLoading } = useQuery({
+  const { data: stats } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: async () => {
       const [assetsRes, vulnsRes, riskRes] = await Promise.all([

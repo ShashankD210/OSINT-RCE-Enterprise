@@ -36,16 +36,6 @@ export function Assets() {
     },
   })
 
-  const createMutation = useMutation({
-    mutationFn: (newAsset: AssetCreate) => api.post<Asset>('/assets', newAsset),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assets'] })
-      toast.success('Asset created successfully')
-      setShowCreateModal(false)
-    },
-    onError: (error: any) => toast.error(error.response?.data?.error || 'Failed to create asset'),
-  })
-
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/assets/${id}`),
     onSuccess: () => {
@@ -55,7 +45,6 @@ export function Assets() {
     onError: (error: any) => toast.error(error.response?.data?.error || 'Failed to delete asset'),
   })
 
-  const handleCreate = (asset: AssetCreate) => createMutation.mutate(asset)
   const handleDelete = (id: string) => {
     if (confirm('Are you sure you want to delete this asset?')) {
       deleteMutation.mutate(id)

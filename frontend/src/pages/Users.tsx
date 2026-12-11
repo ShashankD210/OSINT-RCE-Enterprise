@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../hooks/api'
-import { Plus, Search, UserPlus, UserCheck, UserX, MoreHorizontal } from 'lucide-react'
+import { Search, UserPlus, UserCheck, UserX } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { Card, CardContent, CardHeader } from '../components/ui/Card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table'
-import { formatRelativeTime, getStatusColor, cn } from '../utils/cn'
+import { formatRelativeTime, getStatusColor } from '../utils/cn'
 import toast from 'react-hot-toast'
 import { User as UserType } from '../types'
 
@@ -30,16 +30,6 @@ export function Users() {
       const res = await api.get<UserType[]>(`/users?${params}`)
       return { users: res.data, total: res.data.length, total_pages: 1 }
     },
-  })
-
-  const createMutation = useMutation({
-    mutationFn: (newUser: { email: string; password: string; full_name?: string }) => api.post<UserType>('/users', newUser),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('User created')
-      setShowCreateModal(false)
-    },
-    onError: (error: any) => toast.error(error.response?.data?.error || 'Failed to create user'),
   })
 
   const toggleStatusMutation = useMutation({

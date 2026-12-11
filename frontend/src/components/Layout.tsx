@@ -12,12 +12,10 @@ import {
   X,
   ChevronDown,
   Shield,
-  Search,
   Bell,
   Moon,
   Sun,
   Zap,
-  Bug,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { cn } from '../utils/cn'

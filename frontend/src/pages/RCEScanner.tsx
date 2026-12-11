@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../hooks/api'
-import { Search, Play, Target, Bug, AlertTriangle, Shield, CheckCircle, XCircle, Loader2, Download, Filter, Clock, Globe, Server, Zap, Eye } from 'lucide-react'
+import { Play, Target, Bug, Shield, CheckCircle, XCircle, Loader2, Clock, Eye, Zap } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs'
 import { formatRelativeTime, getSeverityColor, getStatusColor, cn } from '../utils/cn'
 import toast from 'react-hot-toast'
-import { RCEScanRequest, RCEScanResponse, RCEFinding, BBPProgram, BBPProgramsResponse } from '../types'
+import { RCEScanRequest, RCEScanResponse, BBPProgramsResponse } from '../types'
 
 function getStatusIcon(status: string) {
   switch (status) {
@@ -35,7 +35,6 @@ export function RCEScanner() {
     check_known_cves: true,
     check_bbp_programs: true,
   })
-  const [selectedScanId, setSelectedScanId] = useState<string | null>(null)
   const [scanResults, setScanResults] = useState<RCEScanResponse | null>(null)
   const queryClient = useQueryClient()
 
@@ -43,7 +42,6 @@ export function RCEScanner() {
     mutationFn: (data: RCEScanRequest) => api.post<RCEScanResponse>('/rce/scan', data),
     onSuccess: (result) => {
       toast.success('RCE scan started')
-      setSelectedScanId(result.data.scan_id)
       pollScanResult(result.data.scan_id)
     },
     onError: (error: any) => toast.error(error.response?.data?.error || 'Failed to start scan'),
@@ -52,12 +50,12 @@ export function RCEScanner() {
   const pollScanResult = async (scanId: string) => {
     const checkStatus = async () => {
       try {
-        const result = await api.get<RCEScanResponse>(`/rce/scan/${scanId}`)
-        setScanResults(result.data)
-        if (result.data.status === 'running' || result.data.status === 'pending') {
+        const response = await api.get<RCEScanResponse>(`/rce/scan/${scanId}`)
+        setScanResults(response.data)
+        if (response.data.status === 'running' || response.data.status === 'pending') {
           setTimeout(checkStatus, 3000)
         } else {
-          toast.success(`Scan completed: ${result.data.total_findings} findings`)
+          toast.success(`Scan completed: ${response.data.total_findings} findings`)
           queryClient.invalidateQueries({ queryKey: ['rce-history'] })
         }
       } catch (error) {
@@ -453,7 +451,7 @@ function ScanResultsCard({ results }: { results: RCEScanResponse }) {
 
 async function scanBBPProgram(platform: string, handle: string) {
   try {
-    const result = await api.post('/rce/bbp/scan-program/' + platform + '/' + handle + '?deep_scan=true')
+    await api.post('/rce/bbp/scan-program/' + platform + '/' + handle + '?deep_scan=true')
     toast.success('BBP RCE scan started')
   } catch (error: any) {
     toast.error(error.response?.data?.error || 'Failed to start BBP scan')
@@ -462,7 +460,7 @@ async function scanBBPProgram(platform: string, handle: string) {
 
 async function loadScanResults(scanId: string) {
   try {
-    const result = await api.get('/rce/scan/' + scanId)
+    await api.get('/rce/scan/' + scanId)
     // Would need state management to display this
   } catch (error) {
     toast.error('Failed to load scan results')

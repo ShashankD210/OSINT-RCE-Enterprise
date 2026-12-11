@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../hooks/api'
-import { Search, Filter, AlertTriangle, Eye, Trash2, RefreshCw } from 'lucide-react'
+import { Search, Eye, Trash2, RefreshCw } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { Card, CardContent, CardHeader } from '../components/ui/Card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table'
-import { formatRelativeTime, getSeverityColor, getStatusColor, cn, truncate } from '../utils/cn'
+import { formatRelativeTime, getSeverityColor, getStatusColor, truncate } from '../utils/cn'
 import toast from 'react-hot-toast'
-import { Vulnerability, VulnerabilityCreate, VulnerabilityListResponse, VulnerabilitySeverity, VulnerabilityStatus, ExploitStatus } from '../types'
+import { VulnerabilityListResponse } from '../types'
 import { useNavigate } from 'react-router-dom'
 
 export function Vulnerabilities() {
