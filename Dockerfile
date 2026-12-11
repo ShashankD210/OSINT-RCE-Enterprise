@@ -19,7 +19,7 @@ COPY backend/ ./
 # Stage 3: Production backend image
 FROM python:3.11-slim AS production
 
-WORKDIR /app
+WORKDIR /app/backend
 
 # Install runtime dependencies only
 RUN apt-get update && apt-get install -y --no-install-recommends \

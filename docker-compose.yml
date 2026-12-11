@@ -132,7 +132,8 @@ services:
       dockerfile: Dockerfile
       target: production
     container_name: osint-rce-celery-worker
-    command: celery -A app.core.celery_app worker --loglevel=info
+    command: python -m celery -A app.core.celery_app worker --loglevel=info
+    working_dir: /app/backend
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-osint_user}:${POSTGRES_PASSWORD:-secure_password}@postgres:5432/osint_rce
       REDIS_URL: redis://:${REDIS_PASSWORD:-redis_password}@redis:6379/0
@@ -172,7 +173,8 @@ services:
       dockerfile: Dockerfile
       target: production
     container_name: osint-rce-celery-beat
-    command: celery -A app.core.celery_app beat --loglevel=info
+    command: python -m celery -A app.core.celery_app beat --loglevel=info
+    working_dir: /app/backend
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-osint_user}:${POSTGRES_PASSWORD:-secure_password}@postgres:5432/osint_rce
       REDIS_URL: redis://:${REDIS_PASSWORD:-redis_password}@redis:6379/0

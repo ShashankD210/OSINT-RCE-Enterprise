@@ -181,8 +181,13 @@ async def create_asset(
     from datetime import datetime, timezone
 
     now = datetime.now(timezone.utc)
+    asset_dict = asset_data.model_dump()
+    # Map metadata to asset_metadata for the model
+    if "metadata" in asset_dict:
+        asset_dict["asset_metadata"] = asset_dict.pop("metadata")
+
     asset = AssetModel(
-        **asset_data.model_dump(),
+        **asset_dict,
         organization_id=current_user.organization_id,
         discovered_at=now,
         last_seen=now,
@@ -214,6 +219,10 @@ async def update_asset(
         raise NotFoundError("Asset not found")
 
     update_data = asset_update.model_dump(exclude_unset=True)
+    # Map metadata to asset_metadata for the model
+    if "metadata" in update_data:
+        update_data["asset_metadata"] = update_data.pop("metadata")
+
     for field, value in update_data.items():
         setattr(asset, field, value)
 
@@ -268,9 +277,14 @@ async def trigger_asset_scan(
         id=uuid4(),
         asset_id=asset_id,
         organization_id=current_user.organization_id,
+        name=f"Scan for {asset.name} ({asset.value})",
         scan_types=scan_request.scan_types,
+        targets=[asset.value],
+        options={},
         status=ScanStatus.PENDING,
         started_at=datetime.utcnow(),
+        created_at=datetime.utcnow(),
+        updated_at=datetime.utcnow(),
     )
     db.add(scan)
 
@@ -279,6 +293,10 @@ async def trigger_asset_scan(
 
     await db.commit()
     await db.refresh(scan)
+
+    # Start the scan via Celery
+    from app.tasks.osint_scans import run_scan
+    run_scan.delay(str(scan.id))
 
     return AssetScanResponse(
         scan_id=scan.id,

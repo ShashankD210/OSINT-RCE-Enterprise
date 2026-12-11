@@ -6,7 +6,7 @@ from celery import shared_task
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
-from app.main import async_session_maker
+from app.db.session import async_session_maker
 from app.models.scan import Scan, ScanStatus
 from app.services.bbp_rce_scanner import BBPRCEScanner, scan_target_for_rce
 

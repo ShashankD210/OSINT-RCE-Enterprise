@@ -1,4 +1,5 @@
 from celery import Celery
+from celery.signals import worker_init
 
 from app.core.config import settings
 
@@ -37,6 +38,18 @@ celery_app.conf.update(
 )
 
 celery_app.autodiscover_tasks()
+
+
+@worker_init.connect
+def init_worker(**kwargs):
+    """Initialize database connection for each worker process."""
+    import asyncio
+    from app.db.session import init_db_with_retry
+    
+    try:
+        asyncio.run(init_db_with_retry())
+    except Exception as e:
+        print(f"Failed to initialize database in worker: {e}")
 
 
 @celery_app.task(bind=True, ignore_result=True)

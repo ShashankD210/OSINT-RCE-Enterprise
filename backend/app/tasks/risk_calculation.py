@@ -6,7 +6,7 @@ from celery import shared_task
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.main import async_session_maker
+from app.db.session import async_session_maker
 from app.models.asset import Asset
 from app.models.organization import Organization
 from app.models.vulnerability import Vulnerability, vulnerability_assets

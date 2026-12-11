@@ -1,8 +1,8 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy import and_, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -11,13 +11,47 @@ from app.api.v1.endpoints.auth import get_current_active_user
 from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.asset import Asset
-from app.models.scan import Scan
+from app.models.scan import Scan as ScanModel, ScanStatus, ScanType
 from app.models.user import User
-from app.schemas.osint import (OSINTQueryRequest, OSINTQueryResponse,
-                               OSINTSource, Scan, ScanCreate, ScanListResponse,
+from app.schemas.osint import (DirectScanRequest, OSINTQueryRequest, OSINTQueryResponse,
+                               OSINTSource, Scan as ScanSchema, ScanCreate, ScanListResponse,
                                ScanUpdate, ThreatIntelResult)
+from app.tasks.osint_scans import run_scan
 
 router = APIRouter()
+
+
+@router.post("/scan", response_model=Dict[str, Any])
+async def direct_scan(
+    scan_request: DirectScanRequest = Body(...),
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Direct scan a target (URL, IP, or domain) without creating an asset."""
+    now = datetime.utcnow()
+    scan = ScanModel(
+        id=uuid4(),
+        organization_id=current_user.organization_id,
+        name=f"Direct scan: {scan_request.target}",
+        scan_types=scan_request.scan_types,
+        targets=[scan_request.target],
+        options={"ports": scan_request.ports} if scan_request.ports else {},
+        status=ScanStatus.PENDING,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(scan)
+    await db.commit()
+    await db.refresh(scan)
+
+    task = run_scan.delay(str(scan.id))
+
+    scan.status = ScanStatus.RUNNING
+    scan.started_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(scan)
+
+    return {"scan_id": str(scan.id), "status": "running", "message": "Scan started"}
 
 
 @router.get("/scans", response_model=ScanListResponse)
@@ -58,16 +92,16 @@ async def list_scans(
     )
 
 
-@router.get("/scans/{scan_id}", response_model=Scan)
+@router.get("/scans/{scan_id}", response_model=ScanSchema)
 async def get_scan(
     scan_id: UUID,
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan)
-        .options(selectinload(Scan.asset))
-        .where(Scan.id == scan_id, Scan.organization_id == current_user.organization_id)
+        select(ScanModel)
+        .options(selectinload(ScanModel.asset))
+        .where(ScanModel.id == scan_id, ScanModel.organization_id == current_user.organization_id)
     )
     scan = result.scalar_one_or_none()
     if not scan:
@@ -75,7 +109,7 @@ async def get_scan(
     return scan
 
 
-@router.post("/scans", response_model=Scan, status_code=status.HTTP_201_CREATED)
+@router.post("/scans", response_model=ScanSchema, status_code=status.HTTP_201_CREATED)
 async def create_scan(
     scan_data: ScanCreate,
     current_user: User = Depends(get_current_active_user),
@@ -94,7 +128,7 @@ async def create_scan(
     else:
         assets = []
 
-    scan = Scan(
+    scan = ScanModel(
         **scan_data.model_dump(exclude={"asset_ids"}),
         organization_id=current_user.organization_id,
     )
@@ -104,7 +138,7 @@ async def create_scan(
     return scan
 
 
-@router.patch("/scans/{scan_id}", response_model=Scan)
+@router.patch("/scans/{scan_id}", response_model=ScanSchema)
 async def update_scan(
     scan_id: UUID,
     scan_update: ScanUpdate,
@@ -112,8 +146,8 @@ async def update_scan(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(
-            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        select(ScanModel).where(
+            ScanModel.id == scan_id, ScanModel.organization_id == current_user.organization_id
         )
     )
     scan = result.scalar_one_or_none()
@@ -132,15 +166,15 @@ async def update_scan(
     return scan
 
 
-@router.post("/scans/{scan_id}/start", response_model=Scan)
+@router.post("/scans/{scan_id}/start", response_model=ScanSchema)
 async def start_scan(
     scan_id: UUID,
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(
-            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        select(ScanModel).where(
+            ScanModel.id == scan_id, ScanModel.organization_id == current_user.organization_id
         )
     )
     scan = result.scalar_one_or_none()
@@ -161,15 +195,15 @@ async def start_scan(
     return scan
 
 
-@router.post("/scans/{scan_id}/cancel", response_model=Scan)
+@router.post("/scans/{scan_id}/cancel", response_model=ScanSchema)
 async def cancel_scan(
     scan_id: UUID,
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(
-            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        select(ScanModel).where(
+            ScanModel.id == scan_id, ScanModel.organization_id == current_user.organization_id
         )
     )
     scan = result.scalar_one_or_none()
@@ -193,8 +227,8 @@ async def delete_scan(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Scan).where(
-            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        select(ScanModel).where(
+            ScanModel.id == scan_id, ScanModel.organization_id == current_user.organization_id
         )
     )
     scan = result.scalar_one_or_none()

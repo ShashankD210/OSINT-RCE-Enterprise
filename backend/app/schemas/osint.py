@@ -58,6 +58,20 @@ class ScanUpdate(BaseModel):
     options: Optional[Dict[str, Any]] = None
 
 
+class DirectScanRequest(BaseModel):
+    target: str
+    scan_types: List[ScanType] = [
+        ScanType.SUBDOMAIN_ENUMERATION,
+        ScanType.PORT_SCAN,
+        ScanType.SERVICE_DETECTION,
+        ScanType.SSL_CERTIFICATE,
+        ScanType.DNS_RECORDS,
+        ScanType.WHOIS,
+        ScanType.TECHNOLOGY_DETECTION,
+    ]
+    ports: Optional[List[int]] = None
+
+
 class ScanInDB(ScanBase):
     id: UUID
     organization_id: UUID

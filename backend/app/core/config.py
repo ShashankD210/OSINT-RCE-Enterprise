@@ -70,8 +70,8 @@ class Settings(BaseSettings):
     REDIS_SOCKET_CONNECT_TIMEOUT: int = 5
 
     # Celery
-    CELERY_BROKER_URL: str = Field(default="redis://localhost:6379/0")
-    CELERY_RESULT_BACKEND: str = Field(default="redis://localhost:6379/0")
+    CELERY_BROKER_URL: str = Field(default="redis://localhost:6379/0", validation_alias="REDIS_URL")
+    CELERY_RESULT_BACKEND: str = Field(default="redis://localhost:6379/0", validation_alias="REDIS_URL")
     CELERY_TASK_TRACK_STARTED: bool = True
     CELERY_TASK_TIME_LIMIT: int = 3600
     CELERY_WORKER_PREFETCH_MULTIPLIER: int = 4

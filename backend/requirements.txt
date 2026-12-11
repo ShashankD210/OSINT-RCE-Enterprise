@@ -23,7 +23,7 @@ pyotp==2.9.0
 qrcode==7.4.2
 
 # Validation & Serialization
-pydantic>=2.10.0
+pydantic==2.10.6
 pydantic-settings==2.1.0
 pydantic-extra-types==2.4.0
 email-validator==2.1.0.post1
