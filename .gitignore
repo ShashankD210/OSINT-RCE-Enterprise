@@ -75,5 +75,8 @@ temp/
 *.pfx
 secrets/
 
+# Type checking
+.mypy_cache/
+
 # Kilo
 .kilo/
