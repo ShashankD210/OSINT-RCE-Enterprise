@@ -149,9 +149,9 @@ async def login(
 
     if user.mfa_enabled:
         return {
-            "access_token": "",
-            "refresh_token": "",
-            "token_type": "bearer",
+            "access_token": "",  # nosec: B105 - placeholder when MFA required
+            "refresh_token": "",  # nosec: B105 - placeholder when MFA required
+            "token_type": "bearer",  # nosec: B105 - standard token type
             "expires_in": 0,
             "mfa_required": True,
             "user_id": str(user.id),

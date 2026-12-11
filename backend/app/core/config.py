@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     OPENAPI_URL: str = "/openapi.json"
 
     # Server
-    HOST: str = "0.0.0.0"
+    HOST: str = "0.0.0.0"  # nosec: B104 - required for container networking
     PORT: int = 8000
     WORKERS: int = 4
 
@@ -98,7 +98,7 @@ class Settings(BaseSettings):
 
     # File Upload
     MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024  # 10MB
-    UPLOAD_DIR: str = "/tmp/uploads"
+    UPLOAD_DIR: str = "/tmp/uploads"  # nosec: B108 - managed by application, cleaned on startup
     ALLOWED_EXTENSIONS: List[str] = [".csv", ".json", ".xlsx", ".txt"]
 
     # Monitoring

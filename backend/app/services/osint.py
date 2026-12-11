@@ -7,8 +7,11 @@ from typing import Any, Dict, List, Optional
 import dns.exception
 import dns.resolver
 import httpx
+import structlog
 
 from app.core.config import settings
+
+logger = structlog.get_logger()
 
 
 async def enumerate_subdomains(domain: str) -> List[Dict[str, Any]]:
@@ -22,10 +25,10 @@ async def enumerate_subdomains(domain: str) -> List[Dict[str, Any]]:
                 ns_answers = dns.resolver.resolve(ns_domain, "A")
                 for ns_ip in ns_answers:
                     pass
-            except Exception:
-                pass
-    except Exception:
-        pass
+            except Exception as e:
+                logger.debug("Failed to resolve NS A record", ns_domain=ns_domain, error=str(e))
+    except Exception as e:
+        logger.debug("Failed to resolve NS records", domain=domain, error=str(e))
 
     common_subdomains = [
         "www",
@@ -112,7 +115,8 @@ async def enumerate_subdomains(domain: str) -> List[Dict[str, Any]]:
             )
         except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.exception.Timeout):
             continue
-        except Exception:
+        except Exception as e:
+            logger.debug("Subdomain enumeration failed", fqdn=fqdn, error=str(e))
             continue
 
     return subdomains
@@ -167,10 +171,10 @@ async def scan_ports(target: str, ports: Optional[List[int]] = None) -> List[Dic
                     "version": None,
                     "banner": None,
                     "ssl_info": None,
-                }
-            )
-        except (asyncio.TimeoutError, ConnectionRefusedError, OSError):
-            pass
+                            }
+                        )
+        except Exception as e:
+            logger.debug("Shodan result processing failed", error=str(e))
 
     tasks = [scan_port(port) for port in ports]
     await asyncio.gather(*tasks)
@@ -265,8 +269,8 @@ async def query_threat_intelligence(
                                 },
                             }
                         )
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Shodan result processing failed", error=str(e))
 
     if "virustotal" in sources and settings.VIRUSTOTAL_API_KEY:
         try:
@@ -293,8 +297,8 @@ async def query_threat_intelligence(
                                 "context": item.get("attributes", {}),
                             }
                         )
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("VirusTotal result processing failed", error=str(e))
 
     return results[:limit]
 

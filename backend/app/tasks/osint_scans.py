@@ -5,6 +5,8 @@ from uuid import UUID
 from celery import shared_task
 from sqlalchemy import select, update
 
+import structlog
+
 from app.models.scan import Scan, ScanStatus, ScanType
 from app.services.osint import (
     detect_technologies,
@@ -14,6 +16,8 @@ from app.services.osint import (
     query_threat_intelligence,
 )
 from app.services.vulnerability_scan import scan_vulnerabilities
+
+logger = structlog.get_logger()
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=30)
@@ -241,11 +245,11 @@ async def _detect_service_version(host: str, port: int) -> Dict[str, Any]:
                             "cipher": cipher,
                             "tls_version": version,
                         }
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug("SSL info retrieval failed", host=host, error=str(e))
 
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Service version detection failed", host=host, port=port, error=str(e))
 
     return service_info
 
@@ -276,7 +280,8 @@ async def _query_dns_records(domain: str) -> List[Dict[str, Any]]:
                 )
         except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.exception.Timeout):
             continue
-        except Exception:
+        except Exception as e:
+            logger.debug("DNS query failed", domain=domain, record_type=record_type, error=str(e))
             continue
 
     return records
@@ -389,9 +394,10 @@ async def _discover_content(url: str) -> List[Dict[str, Any]]:
                                 ),
                             }
                         )
-                except Exception:
+                except Exception as e:
+                    logger.debug("Content discovery request failed", path=path, error=str(e))
                     continue
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Content discovery failed", url=url, error=str(e))
 
     return discovered
