@@ -1,14 +1,12 @@
 from datetime import datetime
-from typing import Any, Dict, List
 from uuid import UUID
 
 from celery import shared_task
 from sqlalchemy import select, update
-from sqlalchemy.orm import selectinload
 
 from app.db.session import async_session_maker
 from app.models.scan import Scan, ScanStatus
-from app.services.bbp_rce_scanner import BBPRCEScanner, scan_target_for_rce
+from app.services.bbp_rce_scanner import scan_target_for_rce
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
@@ -48,12 +46,8 @@ def run_rce_scan(self, scan_id: str):
                     "scan_id": scan_id,
                     "status": "completed",
                     "findings_count": len(findings),
-                    "critical_count": sum(
-                        1 for f in findings if f.get("severity") == "critical"
-                    ),
-                    "high_count": sum(
-                        1 for f in findings if f.get("severity") == "high"
-                    ),
+                    "critical_count": sum(1 for f in findings if f.get("severity") == "critical"),
+                    "high_count": sum(1 for f in findings if f.get("severity") == "high"),
                 }
 
             except Exception as e:
@@ -89,15 +83,12 @@ def run_bbp_rce_scan(self, scan_id: str):
             platform = scan.options.get("platform")
             handle = scan.options.get("handle")
             program_name = scan.options.get("program_name")
-            deep_scan = scan.options.get("deep_scan", False)
             targets = scan.targets
 
             all_findings = []
             total_targets = len(targets)
 
             try:
-                scanner = BBPRCEScanner()
-
                 for i, target in enumerate(targets):
                     scan.progress = int((i / total_targets) * 100)
                     await db.commit()
@@ -153,8 +144,6 @@ async def _mark_failed(scan_id: str, error: str):
         await db.execute(
             update(Scan)
             .where(Scan.id == UUID(scan_id))
-            .values(
-                status=ScanStatus.FAILED, completed_at=datetime.utcnow(), error=error
-            )
+            .values(status=ScanStatus.FAILED, completed_at=datetime.utcnow(), error=error)
         )
         await db.commit()

@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pyotp
 import qrcode
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -20,9 +20,9 @@ from app.core.exceptions import (AuthenticationError, NotFoundError,
 from app.db.session import get_db
 from app.models.organization import Organization
 from app.models.user import User
-from app.schemas.auth import (LoginRequest, MFASetupResponse, MFAVerify,
+from app.schemas.auth import (MFASetupResponse, MFAVerify,
                               PasswordChange, PasswordResetConfirm,
-                              PasswordResetRequest, Token, TokenPayload,
+                              PasswordResetRequest, Token,
                               UserCreate, UserPublic, UserUpdate)
 
 router = APIRouter()

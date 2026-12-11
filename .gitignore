@@ -46,7 +46,7 @@ frontend/*.log
 infrastructure/nginx/ssl/
 
 # CI/CD
-.github/
+# .github/  # DO NOT IGNORE - contains workflows and config
 
 # Logs
 *.log

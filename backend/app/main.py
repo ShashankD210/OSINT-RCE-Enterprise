@@ -4,14 +4,12 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.exceptions import setup_exception_handlers
 from app.core.middleware import setup_middleware
-from app.db.session import (async_session_maker, close_db, engine,
-                            init_db_with_retry)
+from app.db.session import close_db, init_db_with_retry
 
 structlog.configure(
     processors=[

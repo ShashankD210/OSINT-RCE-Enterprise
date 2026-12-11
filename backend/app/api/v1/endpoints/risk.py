@@ -1,9 +1,8 @@
 from datetime import datetime, timedelta
-from typing import List, Optional
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import and_, desc, func, select, text
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -13,9 +12,16 @@ from app.db.session import get_db
 from app.models.asset import Asset
 from app.models.user import User
 from app.models.vulnerability import Vulnerability, vulnerability_assets
-from app.schemas.risk import (AssetRiskScore, PortfolioRisk,
-                              RiskCalculationRequest, RiskCalculationResponse,
-                              RiskLevel, RiskReport, RiskTrend)
+from app.schemas.risk import (
+    AssetRiskScore,
+    PortfolioRisk,
+    RiskCalculationRequest,
+    RiskCalculationResponse,
+    RiskFactor,
+    RiskLevel,
+    RiskReport,
+    RiskTrend,
+)
 
 router = APIRouter()
 
@@ -238,7 +244,7 @@ async def calculate_risk(
 ):
     from app.tasks.risk_calculation import calculate_portfolio_risk
 
-    task = calculate_portfolio_risk.delay(
+    _ = calculate_portfolio_risk.delay(
         organization_id=str(current_user.organization_id),
         asset_ids=[str(a) for a in calc_request.asset_ids]
         if calc_request.asset_ids

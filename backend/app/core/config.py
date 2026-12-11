@@ -1,7 +1,7 @@
 import secrets
 from typing import List, Optional
 
-from pydantic import Field, computed_field, field_validator
+from pydantic import Field, computed_field
 from pydantic_settings import BaseSettings
 
 

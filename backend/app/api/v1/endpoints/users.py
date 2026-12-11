@@ -2,15 +2,13 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import and_, desc, func, select
+from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.auth import (get_current_active_user,
                                        get_password_hash)
 from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
-from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.auth import UserCreate, UserPublic, UserUpdate
 

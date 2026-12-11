@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import Boolean, Column, DateTime
@@ -11,6 +11,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.schemas.assets import AssetCriticality, AssetStatus, AssetType
+
+if TYPE_CHECKING:
+    from app.models.organization import Organization
+    from app.models.scan import Scan
+    from app.models.vulnerability import Vulnerability
 
 vulnerability_assets = Table(
     "vulnerability_assets",

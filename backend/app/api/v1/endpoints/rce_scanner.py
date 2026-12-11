@@ -3,11 +3,11 @@ from typing import List, Optional
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth import get_current_active_user
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import NotFoundError
 from app.db.session import get_db
 from app.models.scan import Scan, ScanStatus, ScanType
 from app.models.user import User
@@ -27,7 +27,6 @@ async def start_rce_scan(
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.bbp_rce_scanner import scan_target_for_rce
     from app.tasks.rce_scan_tasks import run_rce_scan
 
     scan = Scan(
@@ -49,7 +48,7 @@ async def start_rce_scan(
     await db.commit()
     await db.refresh(scan)
 
-    task = run_rce_scan.delay(str(scan.id))
+    _ = run_rce_scan.delay(str(scan.id))
 
     return RCEScanResponse(
         scan_id=scan.id,
@@ -247,7 +246,7 @@ async def scan_bbp_program_for_rce(
     await db.commit()
     await db.refresh(scan)
 
-    task = run_bbp_rce_scan.delay(str(scan.id))
+    _ = run_bbp_rce_scan.delay(str(scan.id))
 
     return RCEScanResponse(
         scan_id=scan.id,

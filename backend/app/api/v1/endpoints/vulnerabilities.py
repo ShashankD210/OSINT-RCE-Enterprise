@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta
-from typing import List, Optional
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import and_, desc, func, or_, select, text
+from sqlalchemy import desc, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,7 +12,7 @@ from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.asset import Asset
 from app.models.user import User
-from app.models.vulnerability import Vulnerability, vulnerability_assets
+from app.models.vulnerability import Vulnerability as VulnerabilityModel
 from app.schemas.vulnerabilities import (CVEInfo, CVESyncRequest,
                                          Vulnerability, VulnerabilityCreate,
                                          VulnerabilityListResponse,
@@ -39,41 +39,41 @@ async def list_vulnerabilities(
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Vulnerability).where(
-        Vulnerability.organization_id == current_user.organization_id
+        VulnerabilityModel.organization_id == current_user.organization_id
     )
 
     if severity:
-        query = query.where(Vulnerability.severity == severity)
+        query = query.where(VulnerabilityModel.severity == severity)
     if status:
-        query = query.where(Vulnerability.status == status)
+        query = query.where(VulnerabilityModel.status == status)
     if exploit_status:
-        query = query.where(Vulnerability.exploit_status == exploit_status)
+        query = query.where(VulnerabilityModel.exploit_status == exploit_status)
     if cve_id:
-        query = query.where(Vulnerability.cve_id.ilike(f"%{cve_id}%"))
+        query = query.where(VulnerabilityModel.cve_id.ilike(f"%{cve_id}%"))
     if cwe_id:
-        query = query.where(Vulnerability.cwe_ids.contains([cwe_id]))
+        query = query.where(VulnerabilityModel.cwe_ids.contains([cwe_id]))
     if search:
         query = query.where(
             or_(
-                Vulnerability.title.ilike(f"%{search}%"),
-                Vulnerability.description.ilike(f"%{search}%"),
-                Vulnerability.cve_id.ilike(f"%{search}%"),
+                VulnerabilityModel.title.ilike(f"%{search}%"),
+                VulnerabilityModel.description.ilike(f"%{search}%"),
+                VulnerabilityModel.cve_id.ilike(f"%{search}%"),
             )
         )
     if min_cvss is not None:
-        query = query.where(Vulnerability.cvss_score >= min_cvss)
+        query = query.where(VulnerabilityModel.cvss_score >= min_cvss)
     if max_cvss is not None:
-        query = query.where(Vulnerability.cvss_score <= max_cvss)
+        query = query.where(VulnerabilityModel.cvss_score <= max_cvss)
     if days:
         cutoff = datetime.utcnow() - timedelta(days=days)
-        query = query.where(Vulnerability.discovered_at >= cutoff)
+        query = query.where(VulnerabilityModel.discovered_at >= cutoff)
 
     total_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(total_query)
 
     query = (
         query.order_by(
-            desc(Vulnerability.cvss_score), desc(Vulnerability.discovered_at)
+            desc(VulnerabilityModel.cvss_score), desc(VulnerabilityModel.discovered_at)
         )
         .offset((page - 1) * page_size)
         .limit(page_size)
@@ -100,29 +100,29 @@ async def get_vulnerability_statistics(
     org_id = current_user.organization_id
 
     total = await db.scalar(
-        select(func.count(Vulnerability.id)).where(
-            Vulnerability.organization_id == org_id
+        select(func.count(VulnerabilityModel.id)).where(
+            VulnerabilityModel.organization_id == org_id
         )
     )
 
     severity_result = await db.execute(
-        select(Vulnerability.severity, func.count(Vulnerability.id))
-        .where(Vulnerability.organization_id == org_id)
-        .group_by(Vulnerability.severity)
+        select(VulnerabilityModel.severity, func.count(VulnerabilityModel.id))
+        .where(VulnerabilityModel.organization_id == org_id)
+        .group_by(VulnerabilityModel.severity)
     )
     by_severity = {row[0].value: row[1] for row in severity_result}
 
     status_result = await db.execute(
-        select(Vulnerability.status, func.count(Vulnerability.id))
-        .where(Vulnerability.organization_id == org_id)
-        .group_by(Vulnerability.status)
+        select(VulnerabilityModel.status, func.count(VulnerabilityModel.id))
+        .where(VulnerabilityModel.organization_id == org_id)
+        .group_by(VulnerabilityModel.status)
     )
     by_status = {row[0].value: row[1] for row in status_result}
 
     exploit_result = await db.execute(
-        select(Vulnerability.exploit_status, func.count(Vulnerability.id))
-        .where(Vulnerability.organization_id == org_id)
-        .group_by(Vulnerability.exploit_status)
+        select(VulnerabilityModel.exploit_status, func.count(VulnerabilityModel.id))
+        .where(VulnerabilityModel.organization_id == org_id)
+        .group_by(VulnerabilityModel.exploit_status)
     )
     by_exploit_status = {row[0].value: row[1] for row in exploit_result}
 
@@ -190,10 +190,10 @@ async def get_vulnerability(
 ):
     result = await db.execute(
         select(Vulnerability)
-        .options(selectinload(Vulnerability.assets))
+        .options(selectinload(VulnerabilityModel.assets))
         .where(
-            Vulnerability.id == vuln_id,
-            Vulnerability.organization_id == current_user.organization_id,
+            VulnerabilityModel.id == vuln_id,
+            VulnerabilityModel.organization_id == current_user.organization_id,
         )
     )
     vuln = result.scalar_one_or_none()
@@ -211,8 +211,8 @@ async def create_vulnerability(
     if vuln_data.cve_id:
         existing = await db.execute(
             select(Vulnerability).where(
-                Vulnerability.cve_id == vuln_data.cve_id,
-                Vulnerability.organization_id == current_user.organization_id,
+                VulnerabilityModel.cve_id == vuln_data.cve_id,
+                VulnerabilityModel.organization_id == current_user.organization_id,
             )
         )
         if existing.scalar_one_or_none():
@@ -249,8 +249,8 @@ async def update_vulnerability(
 ):
     result = await db.execute(
         select(Vulnerability).where(
-            Vulnerability.id == vuln_id,
-            Vulnerability.organization_id == current_user.organization_id,
+            VulnerabilityModel.id == vuln_id,
+            VulnerabilityModel.organization_id == current_user.organization_id,
         )
     )
     vuln = result.scalar_one_or_none()
@@ -274,8 +274,8 @@ async def delete_vulnerability(
 ):
     result = await db.execute(
         select(Vulnerability).where(
-            Vulnerability.id == vuln_id,
-            Vulnerability.organization_id == current_user.organization_id,
+            VulnerabilityModel.id == vuln_id,
+            VulnerabilityModel.organization_id == current_user.organization_id,
         )
     )
     vuln = result.scalar_one_or_none()

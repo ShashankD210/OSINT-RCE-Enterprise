@@ -1,19 +1,18 @@
 from typing import List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, desc, func, or_, select
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.auth import get_current_active_user
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import NotFoundError
 from app.db.session import get_db
 from app.models.asset import Asset as AssetModel
 from app.models.scan import Scan
 from app.models.user import User
 from app.models.vulnerability import Vulnerability, vulnerability_assets
-from app.schemas.assets import Asset as AssetSchema
 from app.schemas.assets import (AssetBulkImport, AssetBulkImportResponse,
                                 AssetCreate, AssetListResponse, AssetResponse,
                                 AssetScanRequest, AssetScanResponse,
@@ -271,7 +270,7 @@ async def trigger_asset_scan(
     from datetime import datetime
     from uuid import uuid4
 
-    from app.models.scan import Scan, ScanStatus, ScanType
+    from app.models.scan import Scan, ScanStatus
 
     scan = Scan(
         id=uuid4(),
@@ -312,6 +311,9 @@ async def bulk_import_assets(
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
+    imported = 0
+    failed = 0
+    errors = []
     for idx, asset_data in enumerate(import_data.assets):
         try:
             from datetime import datetime, timezone

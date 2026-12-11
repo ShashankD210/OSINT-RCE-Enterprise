@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Any, List, Optional
+from typing import Any, List, Optional, TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime
@@ -11,6 +11,12 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.asset import Asset
+    from app.models.scan import Scan
+    from app.models.user import User
+    from app.models.vulnerability import Vulnerability
 
 
 class SubscriptionTier(str, Enum):

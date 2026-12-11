@@ -1,0 +1,53 @@
+---
+name: Security Vulnerability Report
+about: Report a security vulnerability privately
+title: '[SECURITY] '
+labels: ['security', 'needs-triage']
+assignees: 'Shashank24-06-2026'
+---
+
+## Security Vulnerability Report
+<!-- 
+  For security vulnerabilities, please DO NOT create a public issue.
+  Instead, email security@yourdomain.com or use GitHub's private vulnerability reporting.
+  This template is for internal tracking only.
+-->
+
+## Vulnerability Details
+**Type**: [e.g., SQL Injection, XSS, RCE, Auth Bypass, Info Disclosure]
+**Severity**: [Critical / High / Medium / Low]
+**CVSS Score**: [if known]
+
+## Affected Components
+- [ ] Backend API
+- [ ] Frontend
+- [ ] Database
+- [ ] Authentication/Authorization
+- [ ] Celery Tasks
+- [ ] Docker/Infrastructure
+- [ ] Dependencies
+
+## Description
+<!-- Detailed description of the vulnerability -->
+
+## Impact
+<!-- What is the potential impact? -->
+
+## Reproduction Steps
+<!-- Steps to reproduce the vulnerability (if safe to share) -->
+
+## Proof of Concept
+<!-- Any PoC code or screenshots (if safe to share) -->
+
+## Suggested Fix
+<!-- Any suggested remediation -->
+
+## Reporter Information
+**Reported by**: 
+**Date**: 
+**Contact**: 
+
+## Internal Tracking
+**Status**: [Open / Investigating / Fixed / Verified / Closed]
+**Fixed in version**: 
+**CVE ID**: [if assigned]

@@ -45,7 +45,7 @@ def init_worker(**kwargs):
     """Initialize database connection for each worker process."""
     import asyncio
     from app.db.session import init_db_with_retry
-    
+
     try:
         asyncio.run(init_db_with_retry())
     except Exception as e:

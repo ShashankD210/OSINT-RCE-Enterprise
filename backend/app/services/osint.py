@@ -118,9 +118,7 @@ async def enumerate_subdomains(domain: str) -> List[Dict[str, Any]]:
     return subdomains
 
 
-async def scan_ports(
-    target: str, ports: Optional[List[int]] = None
-) -> List[Dict[str, Any]]:
+async def scan_ports(target: str, ports: Optional[List[int]] = None) -> List[Dict[str, Any]]:
     if ports is None:
         ports = [
             21,
@@ -153,9 +151,7 @@ async def scan_ports(
 
     async def scan_port(port: int):
         try:
-            reader, writer = await asyncio.wait_for(
-                asyncio.open_connection(target, port), timeout=3.0
-            )
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(target, port), timeout=3.0)
             writer.close()
             await writer.wait_closed()
 
@@ -208,9 +204,7 @@ async def get_ssl_certificate(domain: str) -> Dict[str, Any]:
             "valid_from": cert.get("notBefore", ""),
             "valid_to": cert.get("notAfter", ""),
             "san": san,
-            "fingerprint": ssock.getpeercert(binary_form=True).hex()
-            if hasattr(ssock, "getpeercert")
-            else "",
+            "fingerprint": ssock.getpeercert(binary_form=True).hex() if hasattr(ssock, "getpeercert") else "",
             "grade": None,
             "issues": [],
             "cipher": cipher,
@@ -279,7 +273,7 @@ async def query_threat_intelligence(
             async with httpx.AsyncClient(timeout=30.0) as client:
                 headers = {"x-apikey": settings.VIRUSTOTAL_API_KEY}
                 response = await client.get(
-                    f"https://www.virustotal.com/api/v3/intelligence/search",
+                    "https://www.virustotal.com/api/v3/intelligence/search",
                     params={"query": query, "limit": limit},
                     headers=headers,
                 )
@@ -351,17 +345,12 @@ async def detect_technologies(url: str) -> List[Dict[str, Any]]:
 
         for tech, patterns in tech_patterns.items():
             for pattern in patterns:
-                if (
-                    pattern.lower() in content.lower()
-                    or pattern.lower() in server.lower()
-                ):
+                if pattern.lower() in content.lower() or pattern.lower() in server.lower():
                     technologies.append(
                         {
                             "name": tech,
                             "version": None,
-                            "categories": [
-                                "cms" if tech == "WordPress" else "framework"
-                            ],
+                            "categories": ["cms" if tech == "WordPress" else "framework"],
                             "confidence": 80,
                         }
                     )

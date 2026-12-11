@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Depends, Query, status
-from sqlalchemy import and_, desc, func, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -11,11 +11,11 @@ from app.api.v1.endpoints.auth import get_current_active_user
 from app.core.exceptions import NotFoundError, ValidationError
 from app.db.session import get_db
 from app.models.asset import Asset
-from app.models.scan import Scan as ScanModel, ScanStatus, ScanType
+from app.models.scan import Scan as ScanModel, ScanStatus
 from app.models.user import User
 from app.schemas.osint import (DirectScanRequest, OSINTQueryRequest, OSINTQueryResponse,
                                OSINTSource, Scan as ScanSchema, ScanCreate, ScanListResponse,
-                               ScanUpdate, ThreatIntelResult)
+                               ScanUpdate)
 from app.tasks.osint_scans import run_scan
 
 router = APIRouter()
@@ -44,7 +44,7 @@ async def direct_scan(
     await db.commit()
     await db.refresh(scan)
 
-    task = run_scan.delay(str(scan.id))
+    _ = run_scan.delay(str(scan.id))
 
     scan.status = ScanStatus.RUNNING
     scan.started_at = datetime.utcnow()
@@ -63,18 +63,18 @@ async def list_scans(
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(Scan).where(Scan.organization_id == current_user.organization_id)
+    query = select(ScanModel).where(ScanModel.organization_id == current_user.organization_id)
 
     if status:
-        query = query.where(Scan.status == status)
+        query = query.where(ScanModel.status == status)
     if scan_type:
-        query = query.where(Scan.scan_types.contains([scan_type]))
+        query = query.where(ScanModel.scan_types.contains([scan_type]))
 
     total_query = select(func.count()).select_from(query.subquery())
     total = await db.scalar(total_query)
 
     query = (
-        query.order_by(desc(Scan.created_at))
+        query.order_by(desc(ScanModel.created_at))
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
@@ -186,7 +186,7 @@ async def start_scan(
 
     from app.tasks.osint_scans import run_scan
 
-    task = run_scan.delay(str(scan.id))
+    _ = run_scan.delay(str(scan.id))
 
     scan.status = "running"
     scan.started_at = datetime.utcnow()

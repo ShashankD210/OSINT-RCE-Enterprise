@@ -5,7 +5,6 @@ from typing import AsyncGenerator, Optional
 import structlog
 from sqlalchemy.ext.asyncio import (AsyncEngine, AsyncSession,
                                     async_sessionmaker, create_async_engine)
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
@@ -74,7 +73,6 @@ async def init_db_with_retry(max_retries: int = 10, delay: float = 2.0) -> None:
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """Get database session"""
-    global async_session_maker
     if async_session_maker is None:
         raise RuntimeError("Database not initialized. Call init_db() first.")
 
@@ -91,6 +89,5 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 async def close_db() -> None:
     """Close database connections"""
-    global engine
     if engine is not None:
         await engine.dispose()

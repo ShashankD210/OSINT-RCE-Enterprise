@@ -1,0 +1,44 @@
+---
+name: Feature Request
+about: Suggest an idea for this project
+title: '[FEATURE] '
+labels: ['enhancement', 'needs-triage']
+assignees: 'Shashank24-06-2026'
+---
+
+## Feature Description
+<!-- A clear and concise description of the feature you'd like to see -->
+
+## Problem Statement
+<!-- What problem does this feature solve? Why is it needed? -->
+
+## Proposed Solution
+<!-- Describe the solution you'd like -->
+
+## Alternative Solutions
+<!-- Describe any alternative solutions or features you've considered -->
+
+## Use Cases
+<!-- Who would use this feature? What are the specific use cases? -->
+- Use case 1
+- Use case 2
+
+## Implementation Considerations
+<!-- Any technical considerations, dependencies, or challenges -->
+- [ ] Backend changes required
+- [ ] Frontend changes required
+- [ ] Database migration required
+- [ ] New API endpoints needed
+- [ ] New Celery tasks needed
+- [ ] New Docker images needed
+- [ ] Configuration changes needed
+- [ ] Documentation updates needed
+
+## Acceptance Criteria
+<!-- What would make this feature complete? -->
+- [ ] Criterion 1
+- [ ] Criterion 2
+- [ ] Criterion 3
+
+## Additional Context
+<!-- Add any other context, mockups, or screenshots about the feature request here -->

@@ -1,0 +1,56 @@
+# OSINT-RCE-Enterprise CODEOWNERS
+# These users/teams will be automatically requested for review
+# when changes are made to the specified paths
+
+# Global owners - review everything
+* @Shashank24-06-2026
+
+# Backend - Python
+/backend/app/ @Shashank24-06-2026
+/backend/app/api/ @Shashank24-06-2026
+/backend/app/core/ @Shashank24-06-2026
+/backend/app/db/ @Shashank24-06-2026
+/backend/app/models/ @Shashank24-06-2026
+/backend/app/schemas/ @Shashank24-06-2026
+/backend/app/services/ @Shashank24-06-2026
+/backend/app/tasks/ @Shashank24-06-2026
+/backend/cli.py @Shashank24-06-2026
+/backend/requirements.txt @Shashank24-06-2026
+/backend/alembic/ @Shashank24-06-2026
+
+# Frontend - TypeScript/React
+/frontend/src/ @Shashank24-06-2026
+/frontend/package.json @Shashank24-06-2026
+/frontend/package-lock.json @Shashank24-06-2026
+/frontend/tsconfig.json @Shashank24-06-2026
+/frontend/vite.config.ts @Shashank24-06-2026
+/frontend/tailwind.config.js @Shashank24-06-2026
+
+# Docker & Infrastructure
+/Dockerfile @Shashank24-06-2026
+/docker-compose.yml @Shashank24-06-2026
+/docker-compose.prod.yml @Shashank24-06-2026
+/.dockerignore @Shashank24-06-2026
+/infrastructure/ @Shashank24-06-2026
+
+# CI/CD & GitHub Configuration
+/.github/workflows/ @Shashank24-06-2026
+/.github/dependabot.yml @Shashank24-06-2026
+/.github/codeql-config.yml @Shashank24-06-2026
+/.pre-commit-config.yaml @Shashank24-06-2026
+
+# Documentation
+/README.md @Shashank24-06-2026
+/SECURITY.md @Shashank24-06-2026
+/docs/ @Shashank24-06-2026
+/ENVIRONMENT_ANALYSIS.md @Shashank24-06-2026
+
+# Security
+/security/ @Shashank24-06-2026
+
+# Governance
+/governance/ @Shashank24-06-2026
+
+# Configuration
+/Makefile @Shashank24-06-2026
+/.env.example @Shashank24-06-2026

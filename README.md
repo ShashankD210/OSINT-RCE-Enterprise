@@ -1,5 +1,13 @@
 # OSINT-RCE-Enterprise
 
+![CI/CD Pipeline](https://github.com/Shashank24-06-2026/OSINT-RCE-Enterprise/actions/workflows/ci-cd.yml/badge.svg)
+![Security Scan](https://github.com/Shashank24-06-2026/OSINT-RCE-Enterprise/actions/workflows/ci-cd.yml/badge.svg?event=security-scan)
+![Dependabot](https://github.com/Shashank24-06-2026/OSINT-RCE-Enterprise/actions/workflows/dependabot-auto-merge.yml/badge.svg)
+![License](https://img.shields.io/github/license/Shashank24-06-2026/OSINT-RCE-Enterprise)
+![Python Version](https://img.shields.io/badge/python-3.11+-blue)
+![Node Version](https://img.shields.io/badge/node-20+-green)
+![Docker](https://img.shields.io/badge/docker-ready-blue)
+
 Enterprise-grade Open Source Intelligence (OSINT) platform with Risk & Compliance Engine (RCE) capabilities. Built for security teams, auditors, and compliance officers to discover, assess, and manage organizational risk across digital assets.
 
 ## Features

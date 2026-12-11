@@ -1,14 +1,13 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 from uuid import UUID
 
 from celery import shared_task
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.db.session import async_session_maker
 from app.models.asset import Asset
-from app.models.organization import Organization
 from app.models.vulnerability import Vulnerability, vulnerability_assets
 
 
@@ -32,50 +31,28 @@ def calculate_portfolio_risk(
             if asset_ids:
                 query = query.where(Asset.id.in_([UUID(a) for a in asset_ids]))
 
-            result = await db.execute(
-                query.options(selectinload(Asset.vulnerabilities))
-            )
+            result = await db.execute(query.options(selectinload(Asset.vulnerabilities)))
             assets = result.scalars().all()
 
             risk_scores = {}
             for asset in assets:
                 vuln_result = await db.execute(
-                    select(Vulnerability)
-                    .join(vulnerability_assets)
-                    .where(vulnerability_assets.c.asset_id == asset.id)
+                    select(Vulnerability).join(vulnerability_assets).where(vulnerability_assets.c.asset_id == asset.id)
                 )
                 vulnerabilities = vuln_result.scalars().all()
 
-                vuln_count = len(vulnerabilities)
-                critical_vulns = sum(
-                    1 for v in vulnerabilities if v.severity.value == "critical"
-                )
-                high_vulns = sum(
-                    1 for v in vulnerabilities if v.severity.value == "high"
-                )
-
-                cvss_scores = [
-                    v.cvss_score for v in vulnerabilities if v.cvss_score is not None
-                ]
+                cvss_scores = [v.cvss_score for v in vulnerabilities if v.cvss_score is not None]
                 max_cvss = max(cvss_scores) if cvss_scores else 0.0
                 avg_cvss = sum(cvss_scores) / len(cvss_scores) if cvss_scores else 0.0
 
                 exploit_counts = {
                     "active_exploitation": sum(
-                        1
-                        for v in vulnerabilities
-                        if v.exploit_status.value == "active_exploitation"
+                        1 for v in vulnerabilities if v.exploit_status.value == "active_exploitation"
                     ),
                     "exploit_available": sum(
-                        1
-                        for v in vulnerabilities
-                        if v.exploit_status.value == "exploit_available"
+                        1 for v in vulnerabilities if v.exploit_status.value == "exploit_available"
                     ),
-                    "poc_available": sum(
-                        1
-                        for v in vulnerabilities
-                        if v.exploit_status.value == "poc_available"
-                    ),
+                    "poc_available": sum(1 for v in vulnerabilities if v.exploit_status.value == "poc_available"),
                 }
 
                 criticality_weights = {
@@ -85,9 +62,7 @@ def calculate_portfolio_risk(
                     "low": 0.8,
                     "info": 0.5,
                 }
-                criticality_weight = criticality_weights.get(
-                    asset.criticality.value, 1.0
-                )
+                criticality_weight = criticality_weights.get(asset.criticality.value, 1.0)
 
                 weights = custom_weights or {
                     "max_cvss": 0.3,
@@ -103,8 +78,7 @@ def calculate_portfolio_risk(
                     10.0,
                 )
                 exploit_bonus = (
-                    exploit_counts["active_exploitation"]
-                    * weights["active_exploitation"]
+                    exploit_counts["active_exploitation"] * weights["active_exploitation"]
                     + exploit_counts["exploit_available"] * weights["exploit_available"]
                     + exploit_counts["poc_available"] * weights["poc_available"]
                 )
