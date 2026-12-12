@@ -340,3 +340,77 @@ export interface RCEScanHistoryItem {
   high_count: number
   created_at: string
 }
+
+// =============================================================================
+// Environment Scanner Types
+// =============================================================================
+
+export type ScanCategory = 
+  | 'rce' 
+  | 'cve' 
+  | 'vulnerability' 
+  | 'misconfiguration' 
+  | 'info_disclosure' 
+  | 'exposed_service' 
+  | 'ssl_tls'
+
+export type FindingSeverity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+
+export interface EnvironmentScanTarget {
+  target: string
+  target_type: TargetType
+  metadata: Record<string, any>
+}
+
+export interface EnvironmentFinding {
+  id: string
+  target: string
+  target_type: string
+  category: ScanCategory
+  title: string
+  description: string
+  severity: FindingSeverity
+  cvss_score: number
+  cve_id: string | null
+  evidence: Record<string, any>
+  remediation: string
+  references: string[]
+  discovered_at: string
+}
+
+export interface EnvironmentScanStats {
+  total: number
+  critical: number
+  high: number
+  medium: number
+  low: number
+  info: number
+}
+
+export interface EnvironmentScanRequest {
+  targets: string[]
+  output_formats: string[]
+  include_remediation: boolean
+}
+
+export interface EnvironmentScanResponse {
+  scan_id: string
+  targets: EnvironmentScanTarget[]
+  findings: EnvironmentFinding[]
+  stats: EnvironmentScanStats
+  started_at: string
+  completed_at: string
+  duration_seconds: number
+  report_paths: Record<string, string | null>
+}
+
+export interface EnvironmentScanHistoryItem {
+  scan_id: string
+  targets: string[]
+  total_findings: number
+  critical_findings: number
+  high_findings: number
+  status: string
+  created_at: string
+  report_paths: Record<string, string | null>
+}
