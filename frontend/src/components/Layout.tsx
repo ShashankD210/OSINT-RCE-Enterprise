@@ -1,5 +1,4 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
-import { useAuth } from '../hooks/useAuth'
+import { Outlet, NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
   Server,
@@ -7,10 +6,8 @@ import {
   Activity,
   Settings,
   Users,
-  LogOut,
   Menu,
   X,
-  ChevronDown,
   Shield,
   Bell,
   Moon,
@@ -35,8 +32,6 @@ const adminNavigation = [
 ]
 
 export function Layout() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -44,7 +39,6 @@ export function Layout() {
     }
     return false
   })
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
 
   useEffect(() => {
     if (darkMode) {
@@ -61,11 +55,6 @@ export function Layout() {
       setDarkMode(saved === 'true')
     }
   }, [])
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login')
-  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -107,41 +96,28 @@ export function Layout() {
             </NavLink>
           ))}
 
-          {user?.is_superuser && (
-            <>
-              <div className="pt-4 pb-2 px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Administration
-              </div>
-              {adminNavigation.map((item) => (
-                <NavLink
-                  key={item.name}
-                  to={item.href}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                    )
-                  }
-                  onClick={() => setSidebarOpen(false)}
-                >
-                  <item.icon className="h-5 w-5" aria-hidden="true" />
-                  {item.name}
-                </NavLink>
-              ))}
-            </>
-          )}
-        </nav>
-
-        <div className="p-4 border-t border-border">
-          <div className="flex items-center gap-3 px-3 py-2">
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{user?.full_name || user?.email}</p>
-              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-            </div>
+          <div className="pt-4 pb-2 px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            Administration
           </div>
-        </div>
+          {adminNavigation.map((item) => (
+            <NavLink
+              key={item.name}
+              to={item.href}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                )
+              }
+              onClick={() => setSidebarOpen(false)}
+            >
+              <item.icon className="h-5 w-5" aria-hidden="true" />
+              {item.name}
+            </NavLink>
+          ))}
+        </nav>
       </aside>
 
       <div className="lg:pl-64">
@@ -169,46 +145,6 @@ export function Layout() {
               <Bell className="h-5 w-5" />
               <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-destructive" />
             </button>
-
-            <div className="relative">
-              <button
-                className="flex items-center gap-2 rounded-md p-1 hover:bg-accent"
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                aria-expanded={userMenuOpen}
-                aria-haspopup="true"
-              >
-                <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center">
-                  <span className="text-sm font-medium text-primary">
-                    {user?.full_name?.[0] || user?.email?.[0]?.toUpperCase()}
-                  </span>
-                </div>
-                <span className="hidden sm:block text-sm font-medium">{user?.full_name || 'User'}</span>
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              </button>
-
-              {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 rounded-md border bg-popover py-1 shadow-lg">
-                  <div className="px-4 py-2 border-b border-border">
-                    <p className="text-sm font-medium">{user?.full_name || user?.email}</p>
-                    <p className="text-xs text-muted-foreground">{user?.email}</p>
-                  </div>
-                  <button
-                    className="flex w-full items-center gap-2 px-4 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent"
-                    onClick={() => { setUserMenuOpen(false); navigate('/settings'); }}
-                  >
-                    <Settings className="h-4 w-4" />
-                    Settings
-                  </button>
-                  <button
-                    className="flex w-full items-center gap-2 px-4 py-2 text-sm text-destructive hover:bg-accent"
-                    onClick={handleLogout}
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Log out
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
         </header>
 
