@@ -3,6 +3,7 @@ from typing import List, Optional
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,11 +12,18 @@ from app.core.exceptions import NotFoundError
 from app.db.session import get_db
 from app.models.scan import Scan, ScanStatus, ScanType
 from app.models.user import User
-from app.schemas.rce_scanner import (BBPProgramsResponse, RCEFinding,
-                                     RCEScanHistoryItem, RCEScanRequest,
-                                     RCEScanResponse)
+from app.schemas.rce_scanner import (BBPProgramsResponse, EnvironmentFinding,
+                                      EnvironmentScanHistoryItem, EnvironmentScanRequest,
+                                      EnvironmentScanResponse, RCEFinding,
+                                      RCEScanHistoryItem, RCEScanRequest,
+                                      RCEScanResponse)
 
 router = APIRouter()
+
+
+# =============================================================================
+# RCE Scanner Endpoints (Existing)
+# =============================================================================
 
 
 @router.post(
@@ -356,3 +364,204 @@ async def get_known_rce_cves(
             )
 
     return {"cves": cve_list, "total": len(cve_list)}
+
+
+# =============================================================================
+# Environment Scanner Endpoints (New)
+# =============================================================================
+
+@router.post(
+    "/environment/scan", response_model=EnvironmentScanResponse, status_code=status.HTTP_202_ACCEPTED
+)
+async def start_environment_scan(
+    scan_request: EnvironmentScanRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.tasks.rce_scan_tasks import run_environment_scan
+
+    scan = Scan(
+        id=uuid4(),
+        organization_id=current_user.organization_id,
+        name=f"Environment Scan - {len(scan_request.targets)} target(s)",
+        scan_types=[ScanType.VULNERABILITY_SCAN],
+        targets=scan_request.targets,
+        options={
+            "environment_scan": True,
+            "output_formats": scan_request.output_formats,
+            "include_remediation": scan_request.include_remediation,
+        },
+        status=ScanStatus.PENDING,
+    )
+    db.add(scan)
+    await db.commit()
+    await db.refresh(scan)
+
+    _ = run_environment_scan.delay(str(scan.id))
+
+    return EnvironmentScanResponse(
+        scan_id=str(scan.id),
+        targets=[EnvironmentScanTarget(target=t, target_type=TargetType.AUTO) for t in scan_request.targets],
+        findings=[],
+        stats=EnvironmentScanStats(),
+        started_at=datetime.utcnow(),
+        completed_at=datetime.utcnow(),
+        duration_seconds=0.0,
+        report_paths={},
+    )
+
+
+@router.get("/environment/scan/{scan_id}", response_model=EnvironmentScanResponse)
+async def get_environment_scan_result(
+    scan_id: UUID,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Scan).where(
+            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        )
+    )
+    scan = result.scalar_one_or_none()
+    if not scan:
+        raise NotFoundError("Scan not found")
+
+    findings = []
+    if scan.results and "environment_findings" in scan.results:
+        for f in scan.results["environment_findings"]:
+            findings.append(EnvironmentFinding(**f))
+
+    stats = EnvironmentScanStats(
+        total=len(findings),
+        critical=sum(1 for f in findings if f.severity == FindingSeverity.CRITICAL),
+        high=sum(1 for f in findings if f.severity == FindingSeverity.HIGH),
+        medium=sum(1 for f in findings if f.severity == FindingSeverity.MEDIUM),
+        low=sum(1 for f in findings if f.severity == FindingSeverity.LOW),
+        info=sum(1 for f in findings if f.severity == FindingSeverity.INFO),
+    )
+
+    report_paths = {}
+    if scan.results and "reports" in scan.results:
+        report_paths = scan.results["reports"]
+
+    return EnvironmentScanResponse(
+        scan_id=str(scan.id),
+        targets=[EnvironmentScanTarget(target=t, target_type=TargetType.AUTO) for t in scan.targets],
+        findings=findings,
+        stats=stats,
+        started_at=scan.started_at or datetime.utcnow(),
+        completed_at=scan.completed_at or datetime.utcnow(),
+        duration_seconds=(scan.completed_at - scan.started_at).total_seconds() if scan.started_at and scan.completed_at else 0.0,
+        report_paths=report_paths,
+    )
+
+
+@router.get("/environment/scan/{scan_id}/findings", response_model=List[EnvironmentFinding])
+async def get_environment_scan_findings(
+    scan_id: UUID,
+    severity: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Scan).where(
+            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        )
+    )
+    scan = result.scalar_one_or_none()
+    if not scan:
+        raise NotFoundError("Scan not found")
+
+    findings = []
+    if scan.results and "environment_findings" in scan.results:
+        for f in scan.results["environment_findings"]:
+            if severity is None or f.get("severity") == severity:
+                if category is None or f.get("category") == category:
+                    findings.append(EnvironmentFinding(**f))
+
+    return findings
+
+
+@router.get("/environment/scan/{scan_id}/report/{format}")
+async def download_environment_scan_report(
+    scan_id: UUID,
+    format: str,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Scan).where(
+            Scan.id == scan_id, Scan.organization_id == current_user.organization_id
+        )
+    )
+    scan = result.scalar_one_or_none()
+    if not scan:
+        raise NotFoundError("Scan not found")
+
+    if format not in ["json", "html", "pdf"]:
+        raise NotFoundError(f"Unsupported format: {format}")
+
+    report_paths = scan.results.get("reports", {}) if scan.results else {}
+    report_path = report_paths.get(format)
+
+    if not report_path or not Path(report_path).exists():
+        raise NotFoundError(f"Report not found for format: {format}")
+
+    media_types = {
+        "json": "application/json",
+        "html": "text/html",
+        "pdf": "application/pdf",
+    }
+
+    return FileResponse(
+        path=report_path,
+        media_type=media_types[format],
+        filename=f"environment_scan_{scan_id[:8]}.{format}",
+    )
+
+
+@router.get("/environment/history", response_model=List[EnvironmentScanHistoryItem])
+async def get_environment_scan_history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Scan)
+        .where(
+            Scan.organization_id == current_user.organization_id,
+            Scan.options.op("->>")("environment_scan") == "true",
+        )
+        .order_by(desc(Scan.created_at))
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    scans = result.scalars().all()
+
+    history = []
+    for scan in scans:
+        findings = scan.results.get("environment_findings", []) if scan.results else []
+        critical = sum(1 for f in findings if f.get("severity") == "critical")
+        high = sum(1 for f in findings if f.get("severity") == "high")
+        report_paths = scan.results.get("reports", {}) if scan.results else {}
+        history.append(
+            EnvironmentScanHistoryItem(
+                scan_id=str(scan.id),
+                targets=scan.targets,
+                total_findings=len(findings),
+                critical_findings=critical,
+                high_findings=high,
+                status=scan.status,
+                created_at=scan.created_at,
+                report_paths=report_paths,
+            )
+        )
+
+    return history
+
+
+# Import Path for report downloads
+from pathlib import Path
