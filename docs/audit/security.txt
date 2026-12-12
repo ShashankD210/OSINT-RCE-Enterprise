@@ -1,0 +1,13 @@
+# OSINT-RCE-Enterprise Security.txt (RFC 9116)
+# Place at: https://yourdomain.com/.well-known/security.txt
+# Also accessible at: https://yourdomain.com/.well-known/security.txt
+
+Contact: mailto:security@yourdomain.com
+Contact: tel:+1-XXX-XXX-XXXX
+Encryption: https://yourdomain.com/.well-known/pgp-key.txt
+Acknowledgments: https://yourdomain.com/security/acknowledgments
+Policy: https://yourdomain.com/security/policy
+Preferred-Languages: en
+Canonical: https://yourdomain.com/.well-known/security.txt
+Hiring: https://yourdomain.com/careers/security
+Expires: 2027-12-31T23:59:59.000Z

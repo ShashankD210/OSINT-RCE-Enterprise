@@ -1,0 +1,251 @@
+# OSINT-RCE-Enterprise Hardened Multi-stage Dockerfile
+# Security-hardened production images
+
+# ============================================
+# STAGE 1: Frontend Builder
+# ============================================
+FROM node:20-alpine AS frontend-builder
+
+# Security: Install only required packages, update first
+RUN apk add --no-cache --upgrade \
+    git \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/cache/apk/*
+
+WORKDIR /app/frontend
+
+# Security: Copy package files first for better caching
+COPY frontend/package*.json ./
+
+# Security: Use npm ci for reproducible builds, audit dependencies
+RUN npm ci --audit=false --fund=false 2>&1 | grep -v "npm notice" || true
+RUN npm audit --audit-level=high --json > /tmp/npm-audit.json || true
+
+COPY frontend/ ./
+
+# Security: Run build with production optimizations
+ENV NODE_ENV=production
+RUN npm run build 2>&1 | grep -v "vite:" || true
+
+# Security: Verify build output
+RUN test -d /app/frontend/dist && test -f /app/frontend/dist/index.html || exit 1
+
+# ============================================
+# STAGE 2: Backend Builder
+# ============================================
+FROM python:3.11-slim AS backend-builder
+
+# Security: Update base image, install build dependencies
+RUN apt-get update && apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/backend
+
+# Security: Copy requirements first
+COPY backend/requirements.txt ./
+
+# Security: Install dependencies with verification
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip check
+
+# Security: Scan for vulnerabilities
+RUN pip install pip-audit && \
+    pip-audit --desc --format=json --output=/tmp/pip-audit.json || true
+
+COPY backend/ ./
+
+# Security: Verify critical files
+RUN test -f /app/backend/app/main.py && test -f /app/backend/alembic.ini || exit 1
+
+# ============================================
+# STAGE 3: Production Backend Image
+# ============================================
+FROM python:3.11-slim AS production-backend
+
+# Security: Install runtime dependencies only, upgrade base
+RUN apt-get update && apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends \
+    curl \
+    ca-certificates \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/* && \
+    apt-get clean && \
+    rm -rf /tmp/* /var/tmp/*
+
+# Security: Create non-root user with specific UID/GID
+RUN groupadd -g 10001 appgroup && \
+    useradd -u 10001 -g appgroup -s /bin/bash -m appuser && \
+    mkdir -p /app/backend /var/uploads /certs && \
+    chown -R appuser:appgroup /app /var/uploads /certs
+
+# Security: Copy from builder with correct ownership
+COPY --from=backend-builder --chown=appuser:appgroup /app/backend /app/backend
+COPY --from=backend-builder --chown=appuser:appgroup /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+
+# Security: Remove unnecessary packages and tools
+RUN pip uninstall -y pip setuptools wheel pip-audit 2>/dev/null || true && \
+    find /usr/local/lib/python3.11/site-packages -name "*.pyc" -delete && \
+    find /usr/local/lib/python3.11/site-packages -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true && \
+    find /usr/local/lib/python3.11/site-packages -name "*.dist-info" -type d -exec rm -rf {} + 2>/dev/null || true
+
+# Security: Set secure permissions
+RUN chmod 750 /app/backend && \
+    chmod 700 /var/uploads && \
+    chmod 700 /certs
+
+# Security: Switch to non-root user
+USER 10001:10001
+WORKDIR /app/backend
+
+# Security: Health check with proper endpoint
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD curl -f http://localhost:8000/ready || exit 1
+
+# Security: Expose only necessary port
+EXPOSE 8000
+
+# Security: Use gunicorn with hardened configuration
+CMD ["gunicorn", "app.main:app", \
+     "--workers", "4", \
+     "--worker-class", "uvicorn.workers.UvicornWorker", \
+     "--bind", "0.0.0.0:8000", \
+     "--timeout", "120", \
+     "--keep-alive", "5", \
+     "--max-requests", "1000", \
+     "--max-requests-jitter", "50", \
+     "--access-logfile", "-", \
+     "--error-logfile", "-", \
+     "--log-level", "info", \
+     "--limit-request-fields", "100", \
+     "--limit-request-field_size", "8190", \
+     "--limit-request-line", "8190"]
+
+# ============================================
+# STAGE 4: Production Frontend Image (Nginx)
+# ============================================
+FROM nginx:alpine AS production-frontend
+
+# Security: Update base image
+RUN apk add --no-cache --upgrade \
+    nginx \
+    nginx-mod-http-js \
+    && rm -rf /var/cache/apk/*
+
+# Security: Remove default nginx config
+RUN rm -f /etc/nginx/conf.d/default.conf /etc/nginx/nginx.conf
+
+# Security: Copy hardened nginx config
+COPY docs/audit/nginx.hardened.conf /etc/nginx/nginx.conf
+
+# Security: Create nginx directories with correct permissions
+RUN mkdir -p /var/www/certbot /usr/share/nginx/html /etc/nginx/ssl /var/log/nginx && \
+    chown -R nginx:nginx /var/www/certbot /usr/share/nginx/html /etc/nginx/ssl /var/log/nginx && \
+    chmod 750 /etc/nginx/ssl
+
+# Security: Copy built frontend assets
+COPY --from=frontend-builder --chown=nginx:nginx /app/frontend/dist /usr/share/nginx/html
+
+# Security: Create security.txt (RFC 9116)
+RUN cat > /usr/share/nginx/html/security.txt << 'EOF'
+Contact: mailto:security@yourdomain.com
+Expires: 2027-12-31T23:59:59.000Z
+Encryption: https://yourdomain.com/.well-known/pgp-key.txt
+Acknowledgments: https://yourdomain.com/security/acknowledgments
+Policy: https://yourdomain.com/security/policy
+Preferred-Languages: en
+Canonical: https://yourdomain.com/.well-known/security.txt
+EOF
+
+# Security: Create robots.txt
+RUN cat > /usr/share/nginx/html/robots.txt << 'EOF'
+User-agent: *
+Disallow: /api/
+Disallow: /admin/
+Disallow: /internal/
+Allow: /
+
+Sitemap: https://yourdomain.com/sitemap.xml
+EOF
+
+# Security: Create error page
+RUN cat > /usr/share/nginx/html/error.html << 'EOF'
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Error</title>
+    <style>
+        body { font-family: system-ui, sans-serif; text-align: center; padding: 50px; color: #333; }
+        h1 { color: #dc2626; }
+        .error-code { font-size: 72px; font-weight: bold; color: #dc2626; }
+    </style>
+</head>
+<body>
+    <div class="error-code">🔒</div>
+    <h1>Access Denied</h1>
+    <p>The requested resource is not available.</p>
+    <p>If you believe this is an error, please contact support.</p>
+    <hr>
+    <p style="font-size: 12px; color: #999;">Reference: <span id="req-id"></span></p>
+    <script>
+        document.getElementById('req-id').textContent = new URLSearchParams(window.location.search).get('request_id') || 'N/A';
+    </script>
+</body>
+</html>
+EOF
+
+# Security: Set proper permissions
+RUN chown -R nginx:nginx /usr/share/nginx/html && \
+    chmod -R 644 /usr/share/nginx/html && \
+    find /usr/share/nginx/html -type d -exec chmod 755 {} \;
+
+# Security: Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost/health || exit 1
+
+# Security: Expose only necessary ports
+EXPOSE 80 443
+
+# Security: Run nginx as non-root
+USER nginx
+
+CMD ["nginx", "-g", "daemon off;"]
+
+# ============================================
+# STAGE 5: Production Nginx Reverse Proxy
+# ============================================
+FROM nginx:alpine AS production-nginx
+
+# Security: Update base image
+RUN apk add --no-cache --upgrade \
+    nginx \
+    nginx-mod-http-js \
+    && rm -rf /var/cache/apk/*
+
+# Security: Remove default configs
+RUN rm -f /etc/nginx/conf.d/default.conf /etc/nginx/nginx.conf
+
+# Security: Copy hardened nginx config
+COPY docs/audit/nginx.hardened.conf /etc/nginx/nginx.conf
+
+# Security: Create directories
+RUN mkdir -p /var/www/certbot /etc/nginx/ssl /var/log/nginx && \
+    chown -R nginx:nginx /var/www/certbot /etc/nginx/ssl /var/log/nginx && \
+    chmod 700 /etc/nginx/ssl
+
+# Security: Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost/health || exit 1
+
+EXPOSE 80 443
+
+USER nginx
+
+CMD ["nginx", "-g", "daemon off;"]
