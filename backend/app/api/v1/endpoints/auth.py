@@ -7,6 +7,7 @@ from uuid import UUID
 
 import pyotp
 import qrcode
+import structlog
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
@@ -24,6 +25,8 @@ from app.schemas.auth import (MFASetupResponse, MFAVerify,
                               PasswordChange, PasswordResetConfirm,
                               PasswordResetRequest, Token,
                               UserCreate, UserPublic, UserUpdate)
+
+logger = structlog.get_logger()
 
 router = APIRouter()
 
@@ -350,10 +353,11 @@ async def forgot_password(
         expires_delta=timedelta(hours=1),
     )
 
-    return {
-        "message": "If the email exists, a reset link has been sent",
-        "token": reset_token,
-    }
+    # In production, send token via email only - NEVER return in API response
+    # This is a placeholder for email integration
+    logger.info("Password reset requested", user_id=str(user.id), email=user.email)
+
+    return {"message": "If the email exists, a reset link has been sent"}
 
 
 @router.post("/reset-password")

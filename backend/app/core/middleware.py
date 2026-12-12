@@ -92,7 +92,17 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         try:
             redis_client = await self._get_redis()
             if redis_client is None:
-                # Redis not available, skip rate limiting
+                # Redis not available - FAIL CLOSED if configured
+                if settings.RATE_LIMIT_FAIL_CLOSED:
+                    logger.error("Rate limit: Redis unavailable, failing closed")
+                    return Response(
+                        content='{"error": "Rate limit service unavailable", "retry_after": 60}',
+                        status_code=503,
+                        media_type="application/json",
+                        headers={"Retry-After": "60"},
+                    )
+                # Fail open - allow request if Redis is unavailable (dev only)
+                logger.warning("Rate limit: Redis unavailable, failing open (dev mode)")
                 return await call_next(request)
 
             current_time = time.time()
@@ -125,8 +135,17 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
                 )
 
         except Exception as e:
-            logger.warning("Rate limit check failed, allowing request", error=str(e))
-            # Fail open - allow request if Redis is unavailable
+            logger.warning("Rate limit check failed", error=str(e))
+            if settings.RATE_LIMIT_FAIL_CLOSED:
+                logger.error("Rate limit: Exception occurred, failing closed")
+                return Response(
+                    content='{"error": "Rate limit service error", "retry_after": 60}',
+                    status_code=503,
+                    media_type="application/json",
+                    headers={"Retry-After": "60"},
+                )
+            # Fail open - allow request if Redis is unavailable (dev only)
+            logger.warning("Rate limit: Exception occurred, failing open (dev mode)")
 
         return await call_next(request)
 
