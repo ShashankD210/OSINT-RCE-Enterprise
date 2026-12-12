@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from app.db.session import async_session_maker
 from app.models.scan import Scan, ScanStatus
 from app.services.bbp_rce_scanner import scan_target_for_rce
-from app.services.environment_scanner import EnvironmentScanner, EnvironmentScanTarget
+from app.services.environment_scanner import EnvironmentScanner, ScanTarget
 
 
 # =============================================================================
@@ -51,7 +51,7 @@ def run_environment_scan(self, scan_id: str):
                 await db.commit()
 
                 scan_result = await scanner.scan_multiple_targets(
-                    [EnvironmentScanTarget(target=t, target_type="auto") for t in targets]
+                    [ScanTarget(target=t, target_type="auto") for t in targets]
                 )
                 # Merge findings from both scans
                 all_findings.extend([f for f in scan_result.findings if f.id not in [x.id for x in all_findings]])
